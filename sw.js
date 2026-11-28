@@ -1,5 +1,5 @@
 /* Morse Trainer — offline cache */
-const CACHE = "morse-trainer-v1";
+const CACHE = "morse-trainer-v2";
 const ASSETS = [
   "./",
   "./index.html",
