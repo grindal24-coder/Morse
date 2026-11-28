@@ -28,6 +28,11 @@
     --mono:"JetBrains Mono","Courier Prime","Consolas","Courier New",monospace;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  button,select,.qkey,.lbtn,.exam-big{
+    -webkit-tap-highlight-color:transparent;touch-action:manipulation;
+    user-select:none;-webkit-user-select:none;
+  }
+  input[type="text"]{user-select:text;-webkit-user-select:text;touch-action:manipulation}
   html,body{height:100%;margin:0}
   body{
     background:
@@ -80,9 +85,7 @@
   /* ---------- board / svg ---------- */
   .board{
     position:relative;flex:1 1 auto;min-height:0;width:100%;
-    max-height:2000px;
-    transition:max-height .38s ease,opacity .28s ease,border-color .28s ease,box-shadow .28s ease;
-    border-radius:10px;
+    border:1px solid transparent;border-radius:10px;
     background:
       radial-gradient(ellipse at 50% 0%,rgba(212,175,55,.05),transparent 60%),
       repeating-linear-gradient(90deg,transparent 0 39px,rgba(212,175,55,.022) 39px 40px),
@@ -91,42 +94,43 @@
     overflow:hidden;
   }
   .board.error{animation:boardError .38s ease-in-out}
-  @keyframes boardError{
-    0%,100%{box-shadow:inset 0 0 30px rgba(0,0,0,.65)}
-    35%{box-shadow:inset 0 0 60px rgba(255,42,42,.35)}
-  }
+  @keyframes boardError{35%{border-color:rgba(255,42,42,.8)}}
   #tree{display:block;width:100%;height:100%}
 
-  .trace{fill:none;stroke:var(--gold-soft);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;opacity:.62;transition:stroke .18s,opacity .18s,filter .18s}
-  .trace.dot-lit{stroke:var(--green);opacity:1;filter:drop-shadow(0 0 6px rgba(0,255,65,.85))}
-  .trace.dash-lit{stroke:var(--red);opacity:1;filter:drop-shadow(0 0 6px rgba(255,42,42,.85))}
-  .trace.error-lit{stroke:var(--red);opacity:1;filter:drop-shadow(0 0 7px rgba(255,42,42,.9))}
+  /* No SVG filters: glow is a second shape whose opacity is composited by the GPU. */
+  .trace{fill:none;stroke:var(--gold-soft);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;opacity:.62;transition:stroke .06s linear,opacity .06s linear}
+  .trace.dot-lit{stroke:var(--green);opacity:1;transition:none}
+  .trace.dash-lit{stroke:var(--red);opacity:1;transition:none}
+  .trace.error-lit{stroke:var(--red);opacity:1;transition:none}
 
-  .node-shape{fill:var(--led-off);stroke:var(--gold-dim);stroke-width:2;transition:fill .25s,stroke .25s,filter .25s}
-  .node .node-letter{fill:var(--gold);font-family:var(--mono);font-size:15px;font-weight:700;text-anchor:middle;dominant-baseline:central;pointer-events:none;transition:fill .25s,text-shadow .25s}
+  .node-shape{fill:var(--led-off);stroke:var(--gold-dim);stroke-width:2;will-change:fill,stroke;transition:fill .06s linear,stroke .06s linear}
+  .node-halo{fill:transparent;opacity:0;pointer-events:none;will-change:opacity;transition:opacity .06s linear}
+  .node .node-letter{fill:var(--gold);font-family:var(--mono);font-size:15px;font-weight:700;text-anchor:middle;dominant-baseline:central;pointer-events:none;transition:fill .06s linear}
   .node text.node-code{fill:rgba(212,175,55,.4);font-family:var(--mono);font-size:9px;text-anchor:middle;pointer-events:none;letter-spacing:.08em}
+  @keyframes haloPulse{50%{opacity:.42}}
 
-  /* training hint — deliberately placed before the active-light rules so live input wins */
+  /* training hint — before active rules so live input wins */
   .node.hint-node .node-shape{stroke:var(--gold);stroke-dasharray:4 3;opacity:.85}
-  .node.hint-target .node-shape{stroke:#ffe08a;stroke-width:3;stroke-dasharray:none;filter:drop-shadow(0 0 7px rgba(212,175,55,.85));animation:hintPulse 1.15s ease-in-out infinite}
-  .trace.hint-path{stroke:rgba(212,175,55,.62);stroke-dasharray:6 5;opacity:.9;animation:hintFlow 1.4s linear infinite}
-  @keyframes hintPulse{50%{stroke:#fff2c4;filter:drop-shadow(0 0 14px rgba(212,175,55,1))}}
-  @keyframes hintFlow{to{stroke-dashoffset:-22}}
+  .node.hint-target .node-shape{stroke:#ffe08a;stroke-width:3;stroke-dasharray:none}
+  .node.hint-target .node-halo{fill:var(--gold);opacity:.2;animation:haloPulse 1.15s ease-in-out infinite}
+  .trace.hint-path{stroke:rgba(212,175,55,.62);stroke-dasharray:6 5;opacity:.9}
 
-  .node.dot-lit .node-shape{fill:var(--green);stroke:var(--green);filter:drop-shadow(0 0 9px rgba(0,255,65,.95)) drop-shadow(0 0 20px rgba(0,255,65,.45));animation:pulseG 1.1s ease-in-out infinite}
-  .node.dash-lit .node-shape{fill:var(--red);stroke:var(--red);filter:drop-shadow(0 0 9px rgba(255,42,42,.95)) drop-shadow(0 0 20px rgba(255,42,42,.45));animation:pulseR 1.1s ease-in-out infinite}
-  .node.dot-lit .node-letter{fill:#052b0e;text-shadow:0 0 4px rgba(255,255,255,.35)}
-  .node.dash-lit .node-letter{fill:#2b0505;text-shadow:0 0 4px rgba(255,255,255,.35)}
-  .node.error-lit .node-shape{fill:var(--red);stroke:var(--red);filter:drop-shadow(0 0 10px rgba(255,42,42,.95))}
+  .node.dot-lit .node-shape{fill:var(--green);stroke:var(--green);transition:none}
+  .node.dash-lit .node-shape{fill:var(--red);stroke:var(--red);transition:none}
+  .node.dot-lit .node-halo{fill:var(--green);opacity:.26;transition:none;animation:haloPulse 1.1s ease-in-out infinite}
+  .node.dash-lit .node-halo{fill:var(--red);opacity:.26;transition:none;animation:haloPulse 1.1s ease-in-out infinite}
+  .node.dot-lit .node-letter{fill:#052b0e}
+  .node.dash-lit .node-letter{fill:#2b0505}
+  .node.error-lit .node-shape{fill:var(--red);stroke:var(--red);transition:none}
+  .node.error-lit .node-halo{fill:var(--red);opacity:.3;animation:none}
   .node.error-lit .node-letter{fill:#2b0505}
-  .node.wave-lit .node-shape{fill:var(--green);stroke:#c9ffd6;filter:drop-shadow(0 0 12px rgba(0,255,65,.95));animation:none}
+  .node.wave-lit .node-shape{fill:var(--green);stroke:#c9ffd6;transition:none}
+  .node.wave-lit .node-halo{fill:var(--green);opacity:.3;animation:none}
   .node.wave-lit .node-letter{fill:#052b0e}
-  @keyframes pulseG{50%{filter:drop-shadow(0 0 13px rgba(0,255,65,1)) drop-shadow(0 0 26px rgba(0,255,65,.55))}}
-  @keyframes pulseR{50%{filter:drop-shadow(0 0 13px rgba(255,42,42,1)) drop-shadow(0 0 26px rgba(255,42,42,.55))}}
 
   .antenna-core{fill:#191b19;stroke:var(--gold);stroke-width:2.2}
   .antenna-ray{stroke:var(--gold-dim);stroke-width:2;stroke-linecap:round;opacity:.85}
-  .board.error .antenna-core{fill:var(--red);stroke:var(--red);filter:drop-shadow(0 0 10px rgba(255,42,42,.9))}
+  .board.error .antenna-core{fill:var(--red);stroke:var(--red)}
 
   .board-label{fill:rgba(212,175,55,.35);font-family:var(--mono);font-size:10px;letter-spacing:.25em}
 
@@ -225,10 +229,10 @@
     color:rgba(212,175,55,.28);padding:0 .04em;transition:color .2s,text-shadow .2s;
   }
   .t-char.done{color:var(--green);text-shadow:0 0 10px rgba(0,255,65,.5)}
-  .t-char.current{color:var(--gold);border-bottom:2px solid var(--gold);text-shadow:0 0 12px rgba(212,175,55,.6);animation:targetPulse 1s ease-in-out infinite}
+  .t-char.current{color:var(--gold);border-bottom:2px solid var(--gold);animation:targetPulse 1s ease-in-out infinite}
   .t-char.current.wrong{color:var(--red);border-bottom-color:var(--red);text-shadow:0 0 12px rgba(255,42,42,.8)}
   .t-char.space{color:rgba(212,175,55,.24);font-size:.7em;letter-spacing:0}
-  @keyframes targetPulse{50%{color:#ffe9a8;border-bottom-color:#ffe9a8;text-shadow:0 0 18px rgba(212,175,55,.95)}}
+  @keyframes targetPulse{50%{color:#ffe9a8;border-bottom-color:#ffe9a8}}
   .train-meta{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;
     font-size:clamp(8px,1.4vh,11px);letter-spacing:.09em;color:rgba(212,175,55,.62)}
   .train-meta b{color:var(--gold);font-weight:700}
@@ -238,7 +242,7 @@
   body.mode-train-input .display,body.mode-train-input .free-only{display:none!important}
   body.mode-train-output .display,body.mode-train-output .free-only{display:none!important}
   body.mode-train-input .output,body.mode-train-output .output{padding-top:clamp(4px,.8vh,8px)}
-  body.map-hidden .board{max-height:0;opacity:0;pointer-events:none;border-color:transparent;box-shadow:none}
+  body.map-hidden .board{flex:0 0 0;height:0;min-height:0;visibility:hidden;opacity:0;pointer-events:none;border-color:transparent;box-shadow:none;transition:none}
   body.map-hidden .device{justify-content:center}
   @media (min-width:701px){ .qwerty{display:none!important} }
 
@@ -341,7 +345,7 @@
   /* ---------- letter pool editor ---------- */
   .modal-backdrop{
     position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;
-    background:rgba(0,0,0,.78);padding:16px;backdrop-filter:blur(3px);
+    background:rgba(0,0,0,.9);padding:16px;
   }
   .modal{
     width:min(100%,440px);max-height:90dvh;overflow:auto;
@@ -430,12 +434,6 @@
 
   <section class="board" id="board" aria-label="Схема дерева азбуки Морзе">
     <svg id="tree" viewBox="0 0 1000 470" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-      <defs>
-        <filter id="softGlow" x="-60%" y="-60%" width="220%" height="220%">
-          <feGaussianBlur stdDeviation="3" result="b"/>
-          <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
-        </filter>
-      </defs>
       <g id="tracesLayer"></g>
       <g id="nodesLayer"></g>
       <text class="board-label" id="labelLeft" x="14" y="20">DOT PATH / DASH PATH</text>
@@ -445,7 +443,7 @@
 
   <section class="key-zone" id="keyZone">
     <div class="signal-led" id="led" aria-hidden="true"></div>
-    <button id="key" class="key" type="button" aria-label="Ключ Морзе: удерживайте для точки или тире">
+    <button id="key" class="key" type="button" oncontextmenu="return false" aria-label="Ключ Морзе: удерживайте для точки или тире">
       <span>KEY</span><small>PRESS &amp; HOLD</small>
     </button>
     <div class="hint">
@@ -518,7 +516,7 @@
 
   <section class="output" id="outputSection">
     <div class="display" id="display" aria-live="polite">
-      <span id="outText"></span><span class="pending" id="pending"></span><span class="cursor" aria-hidden="true"></span>
+      <span id="outText"></span><span class="pending" id="pending"><span id="pendingCode"></span><em id="pendingLetter"></em></span><span class="cursor" aria-hidden="true"></span>
     </div>
     <div class="mini-row">
       <button class="mini free-only" id="backspace" type="button">⌫ BACKSPACE</button>
@@ -608,6 +606,12 @@
   const tracesLayer = document.getElementById("tracesLayer");
   const nodesLayer = document.getElementById("nodesLayer");
   const board = document.getElementById("board");
+  const modeButtons = [...document.querySelectorAll("[data-mode]")];
+  const speedButtons = [...document.querySelectorAll("[data-speed]")];
+  const letterButtons = [...document.querySelectorAll(".letters-btn")];
+  let errorTimer = null, copyTimer = null;
+  const hitTimers = new Set();
+  function clearErrorTimer() { if (errorTimer) { clearTimeout(errorTimer); errorTimer = null; } }
   const el = (tag, attrs) => {
     const e = document.createElementNS(SVGNS, tag);
     for (const k in attrs) e.setAttribute(k, attrs[k]);
@@ -633,6 +637,10 @@
       g.appendChild(el("path", {class: "antenna-ray", d: "M0 -16 L0 -27 M-7 -24 L0 -31 M7 -24 L0 -31"}));
       g.appendChild(el("circle", {cx: 0, cy: -31, r: 2.4, fill: "#d4af37"}));
     } else {
+      const halo = n.shape === "dot"
+        ? el("circle", {class: "node-halo", r: 28})
+        : el("rect", {class: "node-halo", x: -28, y: -28, width: 56, height: 56, rx: 11});
+      g.appendChild(halo);
       const shape = n.shape === "dot"
         ? el("circle", {class: "node-shape", r: 18})
         : el("rect", {class: "node-shape", x: -18, y: -18, width: 36, height: 36, rx: 6});
@@ -655,12 +663,14 @@
 
   /* Narrow screens use a tighter horizontal pitch so the LEDs stay readable. */
   let compact = false;
+  const labelLeftEl = document.getElementById("labelLeft");
+  const labelRightEl = document.getElementById("labelRight");
   const px = x => compact ? 500 + (x - 500) * 0.62 : x;
   function applyLayout() {
     compact = window.innerWidth < 640;
     svg.setAttribute("viewBox", compact ? "190 0 620 440" : "0 0 1000 470");
-    document.getElementById("labelLeft").setAttribute("x", compact ? "205" : "14");
-    document.getElementById("labelRight").setAttribute("x", compact ? "795" : "986");
+    labelLeftEl.setAttribute("x", compact ? "205" : "14");
+    labelRightEl.setAttribute("x", compact ? "795" : "986");
     NODES.forEach(n => nodeEls.get(n.id).setAttribute("transform", `translate(${px(n.x)} ${n.y})`));
     NODES.filter(n => n.parent).forEach(n => {
       const p = byId.get(n.parent);
@@ -701,7 +711,9 @@
     board.classList.remove("error");
     void board.offsetWidth;
     board.classList.add("error");
-    setTimeout(() => {
+    clearErrorTimer();
+    errorTimer = setTimeout(() => {
+      errorTimer = null;
       allNodeEls.forEach(g => g.classList.remove("error-lit"));
       allEdgeEls.forEach(p => p.classList.remove("error-lit"));
       board.classList.remove("error");
@@ -711,57 +723,59 @@
   /* ------------------------------------------------------------------ *
    *  Audio — continuous sine tone while the key is held
    * ------------------------------------------------------------------ */
+  /* One AudioContext, one permanently running oscillator, one gain node.
+     No node is created per signal — only the gain envelope moves. */
   let audioCtx = null, osc = null, gain = null, muted = false;
   function audioReady() {
     if (!audioCtx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return false;
       audioCtx = new AC();
+      osc = audioCtx.createOscillator();
+      gain = audioCtx.createGain();
+      osc.type = "sine";
+      gain.gain.value = 0.0001;
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start();
     }
     if (audioCtx.state === "suspended") audioCtx.resume();
     return true;
   }
   function startTone() {
     if (muted || !audioReady()) return;
-    stopTone();
     const t = audioCtx.currentTime;
-    osc = audioCtx.createOscillator();
-    gain = audioCtx.createGain();
     osc.type = "sine";
+    osc.frequency.cancelScheduledValues(t);
     osc.frequency.setValueAtTime(660, t);
-    gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.exponentialRampToValueAtTime(0.18, t + 0.012);
-    osc.connect(gain).connect(audioCtx.destination);
-    osc.start(t);
+    gain.gain.cancelScheduledValues(t);
+    gain.gain.setTargetAtTime(0.18, t, 0.005);
   }
   function stopTone() {
-    if (!osc) return;
+    if (!gain) return;
     const t = audioCtx.currentTime;
-    try {
-      gain.gain.cancelScheduledValues(t);
-      gain.gain.setTargetAtTime(0.0001, t, 0.012);
-      osc.stop(t + 0.07);
-    } catch (_) {}
-    osc = null; gain = null;
+    gain.gain.cancelScheduledValues(t);
+    gain.gain.setTargetAtTime(0.0001, t, 0.005);
   }
 
-  /* Short feedback tones for the training game loop. */
-  function tone(freq, delay, dur, vol, type) {
+  /* Feedback sequences reuse the same oscillator with pre-scheduled envelopes. */
+  function toneSequence(events, type) {
     if (muted || !audioReady()) return;
-    const t = audioCtx.currentTime + delay;
-    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-    o.type = type || "sine";
-    o.frequency.setValueAtTime(freq, t);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g).connect(audioCtx.destination);
-    o.start(t);
-    o.stop(t + dur + 0.03);
+    const t0 = audioCtx.currentTime;
+    osc.type = type || "sine";
+    gain.gain.cancelScheduledValues(t0);
+    gain.gain.setValueAtTime(0.0001, t0);
+    for (const [freq, start, dur, vol] of events) {
+      const t = t0 + start;
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(vol, t + 0.008);
+      gain.gain.setValueAtTime(vol, t + dur);
+      gain.gain.linearRampToValueAtTime(0.0001, t + dur + 0.02);
+    }
   }
-  const playCorrect = () => { tone(800, 0, 0.09, 0.13); tone(1000, 0.1, 0.13, 0.13); };
-  const playWrong   = () => tone(200, 0, 0.24, 0.2, "triangle");
-  const playSuccess = () => [660, 880, 1100].forEach((f, i) => tone(f, i * 0.09, 0.16, 0.12));
+  const playCorrect = () => toneSequence([[800, 0, 0.09, 0.13], [1000, 0.1, 0.13, 0.13]]);
+  const playWrong   = () => toneSequence([[200, 0, 0.24, 0.18]], "triangle");
+  const playSuccess = () => toneSequence([660, 880, 1100].map((f, i) => [f, i * 0.09, 0.16, 0.12]));
 
   /* ------------------------------------------------------------------ *
    *  Timing presets
@@ -791,23 +805,20 @@
   let pressStart = 0;
 
   const outTextEl = document.getElementById("outText");
-  const pendingEl = document.getElementById("pending");
+  const pendingCodeEl = document.getElementById("pendingCode");
+  const pendingLetterEl = document.getElementById("pendingLetter");
   const keyEl = document.getElementById("key");
   const ledEl = document.getElementById("led");
 
   function render() {
-    outTextEl.textContent = outputText;
+    if (outTextEl.textContent !== outputText) outTextEl.textContent = outputText;
     if (codeBuffer) {
       const node = pathIds.length ? byId.get(pathIds[pathIds.length - 1]) : null;
-      pendingEl.innerHTML = "";
-      pendingEl.append(document.createTextNode(" " + codeBuffer + " "));
-      if (node) {
-        const em = document.createElement("em");
-        em.textContent = "→ " + node.letter;
-        pendingEl.appendChild(em);
-      }
+      pendingCodeEl.textContent = " " + codeBuffer + " ";
+      pendingLetterEl.textContent = node ? "→ " + node.letter : "";
     } else {
-      pendingEl.textContent = "";
+      pendingCodeEl.textContent = "";
+      pendingLetterEl.textContent = "";
     }
   }
 
@@ -908,14 +919,25 @@
   const progressFill = document.getElementById("progressFill");
   const levelSelect = document.getElementById("level");
 
+  let targetSpans = [], cachedTargetText = "";
   function renderTarget() {
-    targetDisplay.replaceChildren();
-    for (let i = 0; i < target.length; i++) {
-      const ch = target[i];
-      const span = document.createElement("span");
-      span.className = "t-char" + (i < targetIndex ? " done" : i === targetIndex ? " current" : "") + (ch === " " ? " space" : "");
-      span.textContent = ch === " " ? "␣" : ch;
-      targetDisplay.appendChild(span);
+    if (cachedTargetText !== target) {
+      cachedTargetText = target;
+      targetSpans = [];
+      const frag = document.createDocumentFragment();
+      for (let i = 0; i < target.length; i++) {
+        const ch = target[i];
+        const span = document.createElement("span");
+        span.textContent = ch === " " ? "␣" : ch;
+        targetSpans.push(span);
+        frag.appendChild(span);
+      }
+      targetDisplay.replaceChildren(frag);
+    }
+    for (let i = 0; i < targetSpans.length; i++) {
+      const cls = "t-char" + (i < targetIndex ? " done" : i === targetIndex ? " current" : "") +
+                  (target[i] === " " ? " space" : "");
+      if (targetSpans[i].className !== cls) targetSpans[i].className = cls;
     }
   }
   function renderTrainMeta() {
@@ -986,12 +1008,12 @@
     targetDisplay.classList.remove("wrong");
     void targetDisplay.offsetWidth;
     targetDisplay.classList.add("wrong");
-    const cur = targetDisplay.querySelectorAll(".t-char")[targetIndex];
+    const cur = targetSpans[targetIndex];
     if (cur) cur.classList.add("wrong");
     clearWrong();
     wrongTimer = setTimeout(() => {
       targetDisplay.classList.remove("wrong");
-      const c = targetDisplay.querySelectorAll(".t-char")[targetIndex];
+      const c = targetSpans[targetIndex];
       if (c) c.classList.remove("wrong");
     }, 400);
     renderTrainMeta();
@@ -1050,7 +1072,7 @@
     mode = next;
     document.body.classList.remove("mode-free", "mode-train-input", "mode-train-output", "mode-exam");
     document.body.classList.add("mode-" + mode);
-    document.querySelectorAll("[data-mode]").forEach(b => b.classList.toggle("active", b.dataset.mode === mode));
+    modeButtons.forEach(b => b.classList.toggle("active", b.dataset.mode === mode));
     document.getElementById("level").value = String(levelIndex);
     document.getElementById("outLevel").value = String(levelIndex);
     syncLetterButtons();
@@ -1249,7 +1271,7 @@
 
   function setSpeed(index) {
     speedIndex = index;
-    document.querySelectorAll("[data-speed]").forEach(b => b.classList.toggle("active", Number(b.dataset.speed) === index));
+    speedButtons.forEach(b => b.classList.toggle("active", Number(b.dataset.speed) === index));
     document.getElementById("hintDotMs").textContent = cfg().threshold;
     document.getElementById("hintDashMs").textContent = cfg().threshold;
     document.getElementById("examSpeedLabel").textContent = SPEEDS[index].label;
@@ -1332,7 +1354,7 @@
   lettersModal.addEventListener("click", e => {
     if (e.target === lettersModal) closeLettersPanel(false);
   });
-  document.querySelectorAll(".letters-btn").forEach(b => {
+  letterButtons.forEach(b => {
     b.addEventListener("click", e => { e.preventDefault(); openLettersPanel(); b.blur(); });
   });
   window.addEventListener("keydown", e => {
@@ -1371,7 +1393,8 @@
     maybeAutoCheck();
     try { answerInput.focus({preventScroll:true}); } catch (_) {}
     b.classList.add("hit");
-    setTimeout(() => b.classList.remove("hit"), 130);
+    const t = setTimeout(() => { hitTimers.delete(t); b.classList.remove("hit"); }, 130);
+    hitTimers.add(t);
   });
 
   answerInput.addEventListener("input", () => {
@@ -1411,7 +1434,7 @@
     examFeedbackEl.className = "exam-feedback" + (kind ? " " + kind : "");
   }
   function setSpeedDisabled(disabled) {
-    document.querySelectorAll("[data-speed]").forEach(b => { b.disabled = disabled; });
+    speedButtons.forEach(b => { b.disabled = disabled; });
   }
   function buildExamQuestions() {
     const qs = [];
@@ -1676,11 +1699,13 @@
    * ------------------------------------------------------------------ */
   keyEl.addEventListener("pointerdown", e => {
     e.preventDefault();
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
     try { keyEl.setPointerCapture(e.pointerId); } catch (_) {}
     press("pointer");
   });
   keyEl.addEventListener("pointerup", e => { e.preventDefault(); release("pointer"); });
   keyEl.addEventListener("pointercancel", () => release("pointer"));
+  keyEl.addEventListener("pointerleave", () => release("pointer"));
   keyEl.addEventListener("lostpointercapture", () => release("pointer"));
   keyEl.addEventListener("contextmenu", e => e.preventDefault());
 
@@ -1750,7 +1775,8 @@
     const b = document.getElementById("copy");
     const old = b.textContent;
     b.textContent = "COPIED ✓"; b.classList.add("on");
-    setTimeout(() => { b.textContent = old; b.classList.remove("on"); }, 900);
+    clearTimeout(copyTimer);
+    copyTimer = setTimeout(() => { copyTimer = null; b.textContent = old; b.classList.remove("on"); }, 900);
   }
 
   bind("mute", () => {
@@ -1762,7 +1788,7 @@
     b.classList.toggle("on", !muted);
   });
 
-  document.querySelectorAll("[data-speed]").forEach(b => {
+  speedButtons.forEach(b => {
     b.addEventListener("click", e => { e.preventDefault(); setSpeed(Number(b.dataset.speed)); b.blur(); });
   });
 
