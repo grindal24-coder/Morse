@@ -158,6 +158,25 @@
   .key.dot-active{border-color:var(--green);box-shadow:0 1px 0 #0a0b09,inset 0 0 26px rgba(0,255,65,.22),0 0 16px rgba(0,255,65,.22)}
   .key.dash-active{border-color:var(--red);box-shadow:0 1px 0 #0a0b09,inset 0 0 26px rgba(255,42,42,.22),0 0 16px rgba(255,42,42,.22)}
 
+  .paddle{display:flex;gap:clamp(8px,2vw,18px);align-items:stretch}
+  .paddle-pad{
+    appearance:none;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;
+    width:clamp(74px,13vh,110px);height:clamp(52px,9vh,72px);border-radius:10px;
+    background:linear-gradient(180deg,#22251f,#111310 60%,#0c0d0b);
+    border:2px solid var(--gold-dim);box-shadow:0 5px 0 #0a0b09,0 7px 12px rgba(0,0,0,.7),inset 0 1px 0 rgba(212,175,55,.3);
+    color:var(--gold);font-family:var(--mono);font-size:clamp(18px,3.4vh,26px);font-weight:700;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+    transition:transform .06s,box-shadow .1s,border-color .1s;
+  }
+  .paddle-pad small{font-size:.42em;letter-spacing:.16em;opacity:.6}
+  .paddle-pad.dot{border-color:rgba(0,255,65,.6)}
+  .paddle-pad.dash{border-color:rgba(255,42,42,.6)}
+  .paddle-pad.pressed{transform:translateY(4px);box-shadow:0 1px 0 #0a0b09,inset 0 0 22px currentColor}
+  .paddle-pad.dot.pressed{color:var(--green);border-color:var(--green);box-shadow:0 1px 0 #0a0b09,inset 0 0 22px rgba(0,255,65,.28),0 0 16px rgba(0,255,65,.3)}
+  .paddle-pad.dash.pressed{color:var(--red);border-color:var(--red);box-shadow:0 1px 0 #0a0b09,inset 0 0 22px rgba(255,42,42,.28),0 0 16px rgba(255,42,42,.3)}
+  body.key-dual .key{display:none}
+  body.key-dual #keyZone .hint{display:none}
+
   .signal-led{
     width:clamp(30px,5vh,40px);height:clamp(30px,5vh,40px);border-radius:50%;flex:0 0 auto;
     background:radial-gradient(circle at 35% 30%,#3a3e38,var(--led-off) 70%);
@@ -369,6 +388,10 @@
     border-radius:5px;cursor:pointer;font-family:var(--mono);font-size:14px;line-height:1;padding:3px 7px}
   .modal-x:hover{color:var(--gold);border-color:var(--gold)}
   .modal-sub{font-size:clamp(9px,1.5vh,11px);letter-spacing:.08em;opacity:.6;margin:8px 0 12px}
+  .setting-row{display:flex;flex-direction:column;align-items:center;gap:8px;margin:16px 0}
+  .setting-label{font-size:clamp(9px,1.5vh,11px);letter-spacing:.16em;color:rgba(212,175,55,.7)}
+  .setting-row .toggle{width:100%;justify-content:center}
+  .setting-row .toggle-btn{flex:1 1 0;white-space:nowrap}
   .letter-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:clamp(4px,1vw,7px)}
   .lbtn{
     appearance:none;cursor:pointer;border:1px solid rgba(212,175,55,.2);border-radius:5px;
@@ -438,6 +461,7 @@
       <button id="ledSync" class="mini on" type="button">LED SYNC: ON</button>
     </div>
     <button id="mapToggle" class="mini" type="button" aria-pressed="false">◉ HIDE MAP</button>
+    <button id="settingsBtn" class="mini" type="button" aria-label="Настройки" title="Settings">⚙</button>
   </div>
 
   <section class="board" id="board" aria-label="Схема дерева азбуки Морзе">
@@ -470,12 +494,16 @@
   <section class="key-zone" id="keyZone">
     <div class="signal-led" id="led" aria-hidden="true"></div>
     <button id="key" class="key" type="button" oncontextmenu="return false" aria-label="Ключ Морзе: удерживайте для точки или тире">
-      <span>KEY</span><small>PRESS &amp; HOLD</small>
+      <span id="keyLabel">KEY</span><small id="keySubLabel">PRESS &amp; HOLD</small>
     </button>
-    <div class="hint">
-      <div><b>короткое</b> (&lt;<span id="hintDotMs">200</span> мс) → <span style="color:var(--green)">точка •</span></div>
-      <div><b>долгое</b> (≥<span id="hintDashMs">200</span> мс) → <span style="color:var(--red)">тире —</span></div>
-      <div>Space / Enter — тоже ключ</div>
+    <div class="paddle" id="paddle" hidden>
+      <button class="paddle-pad dot" id="padDot" type="button" oncontextmenu="return false"><span>•</span><small>DOT</small></button>
+      <button class="paddle-pad dash" id="padDash" type="button" oncontextmenu="return false"><span>—</span><small>DASH</small></button>
+    </div>
+    <div class="hint" id="keyHint">
+      <div id="hintShort"><b>short</b> (&lt;<span id="hintDotMs">200</span> ms) → <span style="color:var(--green)">dot •</span></div>
+      <div id="hintLong"><b>long</b> (≥<span id="hintDashMs">200</span> ms) → <span style="color:var(--red)">dash —</span></div>
+      <div id="hintKeys">Space / Enter — also a key · arrows Z/X for paddle</div>
     </div>
   </section>
 
@@ -499,9 +527,9 @@
     </div>
 
     <div class="exam-screen" id="examStart">
-      <div class="exam-title">EXAM MODE</div>
-      <div class="exam-rule">12 заданий • Карта отключена • Максимум 100 баллов<br />Передача по памяти и приём на слух, без подсказок</div>
-      <div class="exam-rule">SPEED: <b id="examSpeedLabel">NORMAL</b> — установите переключателем SPEED ниже</div>
+      <div class="exam-title" id="examTitleStart">EXAM MODE</div>
+      <div class="exam-rule" id="examRules">12 questions • Map disabled • Max 100 points<br />Send from memory and receive by ear, no hints</div>
+      <div class="exam-rule" id="examSpeedRule">SPEED: <b id="examSpeedLabel">NORMAL</b> — set with the SPEED switch below</div>
       <button class="exam-big" id="examStartBtn" type="button">START EXAM</button>
     </div>
 
@@ -518,7 +546,7 @@
     </div>
 
     <div class="exam-screen" id="examSummary" hidden>
-      <div class="exam-title">EXAM COMPLETE</div>
+      <div class="exam-title" id="examCompleteTitle">EXAM COMPLETE</div>
       <div class="exam-score-big" id="examScoreFinal">SCORE: 0 / 100</div>
       <div class="exam-rank" id="examRank"></div>
       <div class="exam-stats" id="examStats"></div>
@@ -560,6 +588,34 @@
   </section>
 </main>
 
+<div class="modal-backdrop" id="settingsModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-label="SETTINGS">
+    <div class="modal-head"><span id="settingsTitle">SETTINGS</span><button class="modal-x" id="settingsClose" type="button" aria-label="Закрыть">✕</button></div>
+    <div class="setting-row">
+      <div class="setting-label" id="settingsLangLabel">LANGUAGE / ЯЗЫК</div>
+      <div class="toggle">
+        <button class="toggle-btn" data-lang="en" type="button">ENGLISH (EN)</button>
+        <button class="toggle-btn" data-lang="ru" type="button">РУССКИЙ (RU)</button>
+      </div>
+    </div>
+    <div class="setting-row">
+      <div class="setting-label" id="settingsKeyLabel">KEY MODE / ТИП КЛЮЧА</div>
+      <div class="toggle">
+        <button class="toggle-btn" data-key="single" type="button">SINGLE KEY</button>
+        <button class="toggle-btn" data-key="dual" type="button">DUAL PADDLE</button>
+      </div>
+    </div>
+    <div class="setting-row">
+      <div class="setting-label" id="settingsExtraLabel">EXTRA CHARACTERS / ДОПОЛНИТЕЛЬНО</div>
+      <div class="toggle">
+        <button class="toggle-btn" data-extra="numbers" type="button">NUMBERS 0–9</button>
+        <button class="toggle-btn" data-extra="symbols" type="button">SYMBOLS .,?!/-=@</button>
+      </div>
+    </div>
+    <div class="modal-actions"><button class="mini on" id="settingsDone" type="button">DONE</button></div>
+  </div>
+</div>
+
 <div class="modal-backdrop" id="lettersModal" hidden>
   <div class="modal" role="dialog" aria-modal="true" aria-label="Выбор букв уровня 2">
     <div class="modal-head"><span>LETTER POOL · A–Z</span><button class="modal-x" id="lettersClose" type="button" aria-label="Закрыть">✕</button></div>
@@ -585,7 +641,7 @@
    *  circle = dot, rounded rectangle = dash. Root is the antenna.
    *  Tidy layout: root top-centre, E (dot) branch right, T (dash) branch left.
    * ------------------------------------------------------------------ */
-  const NODES = [
+  const EN_NODES = [
     {id:"root", code:"",   letter:"",  x:500, y:38,  shape:"root", parent:null, via:null},
 
     /* depth 1 */
@@ -621,7 +677,217 @@
     {id:"B", code:"-...", letter:"B", x:462, y:385, shape:"dot",  parent:"D", via:"."}
   ];
 
-  const byId = new Map(NODES.map(n => [n.id, n]));
+  /* Russian tree — standard international codes. Э needs 5 signals, hence y=465. */
+  const RU_NODES = [
+    {id:"root", code:"", letter:"", x:500, y:38, shape:"root", parent:null, via:null},
+    {id:"T", code:"-", letter:"Т", x:252, y:130, shape:"dash", parent:"root", via:"-"},
+    {id:"M", code:"--", letter:"М", x:134, y:215, shape:"dash", parent:"T", via:"-"},
+    {id:"O", code:"---", letter:"О", x:87, y:300, shape:"dash", parent:"M", via:"-"},
+    {id:"CH", code:"---.", letter:"Ч", x:87, y:385, shape:"dot", parent:"O", via:"."},
+    {id:"SH", code:"----", letter:"Ш", x:87, y:465, shape:"dash", parent:"CH", via:"-"},
+    {id:"G", code:"--.", letter:"Г", x:181, y:300, shape:"dot", parent:"M", via:"."},
+    {id:"SHCH", code:"--.-", letter:"Щ", x:150, y:385, shape:"dash", parent:"G", via:"-"},
+    {id:"Z", code:"--..", letter:"З", x:213, y:385, shape:"dot", parent:"G", via:"."},
+    {id:"N", code:"-.", letter:"Н", x:370, y:215, shape:"dot", parent:"T", via:"."},
+    {id:"K", code:"-.-", letter:"К", x:307, y:300, shape:"dash", parent:"N", via:"-"},
+    {id:"Y", code:"-.--", letter:"Ы", x:276, y:385, shape:"dash", parent:"K", via:"-"},
+    {id:"TS", code:"-.-.", letter:"Ц", x:339, y:385, shape:"dot", parent:"K", via:"."},
+    {id:"D", code:"-..", letter:"Д", x:433, y:300, shape:"dot", parent:"N", via:"."},
+    {id:"SOFT", code:"-..-", letter:"Ь", x:402, y:385, shape:"dash", parent:"D", via:"-"},
+    {id:"B", code:"-...", letter:"Б", x:465, y:385, shape:"dot", parent:"D", via:"."},
+    {id:"E", code:".", letter:"Е", x:748, y:130, shape:"dot", parent:"root", via:"."},
+    {id:"I", code:"..", letter:"И", x:874, y:215, shape:"dot", parent:"E", via:"."},
+    {id:"S", code:"...", letter:"С", x:937, y:300, shape:"dot", parent:"I", via:"."},
+    {id:"H", code:"....", letter:"Х", x:969, y:385, shape:"dot", parent:"S", via:"."},
+    {id:"ZH", code:"...-", letter:"Ж", x:906, y:385, shape:"dash", parent:"S", via:"-"},
+    {id:"U", code:"..-", letter:"У", x:811, y:300, shape:"dash", parent:"I", via:"-"},
+    {id:"F", code:"..-.", letter:"Ф", x:843, y:385, shape:"dot", parent:"U", via:"."},
+    {id:"E5", code:"..-..", letter:"Э", x:843, y:465, shape:"dot", parent:"F", via:"."},
+    {id:"YU", code:"..--", letter:"Ю", x:780, y:385, shape:"dash", parent:"U", via:"-"},
+    {id:"A", code:".-", letter:"А", x:622, y:215, shape:"dash", parent:"E", via:"-"},
+    {id:"R", code:".-.", letter:"Р", x:685, y:300, shape:"dot", parent:"A", via:"."},
+    {id:"L", code:".-..", letter:"Л", x:717, y:385, shape:"dot", parent:"R", via:"."},
+    {id:"YA", code:".-.-", letter:"Я", x:654, y:385, shape:"dash", parent:"R", via:"-"},
+    {id:"V", code:".--", letter:"В", x:559, y:300, shape:"dash", parent:"A", via:"-"},
+    {id:"P", code:".--.", letter:"П", x:591, y:385, shape:"dot", parent:"V", via:"."},
+    {id:"J", code:".---", letter:"Й", x:528, y:385, shape:"dash", parent:"V", via:"-"}
+  ];
+
+  const DIGITS = "0123456789".split("");
+  const SYMBOLS = [".", ",", "?", "!", "/", "-", "=", "@"];
+  const EXTRA_CODES = {
+    "0":"-----", "1":".----", "2":"..---", "3":"...--", "4":"....-", "5":".....",
+    "6":"-....", "7":"--...", "8":"---..", "9":"----.",
+    ".":".-.-.-", ",":"--..--", "?":"..--..", "!":"-.-.--", "/":"-..-.",
+    "-":"-....-", "=":"-...-", "@":".--.-."
+  };
+  const extraChars = () => [...(numbersOn ? DIGITS : []), ...(symbolsOn ? SYMBOLS : [])];
+  const poolChars = () => [...LETTERS, ...extraChars()];
+  function nodeIdFor(code) { return "x" + code.replace(/\./g, "d").replace(/-/g, "t"); }
+  /* Adds nodes for every missing code prefix so childOf/path lighting stay exact. */
+  function buildFullNodes(base, withNumbers, withSymbols) {
+    const nodes = base.map(n => ({...n}));
+    const byCode = new Map(nodes.filter(n => n.code).map(n => [n.code, n]));
+    const wanted = Object.keys(EXTRA_CODES).filter(ch =>
+      (withNumbers && DIGITS.includes(ch)) || (withSymbols && SYMBOLS.includes(ch))
+    );
+    const added = [];
+    wanted.forEach(ch => {
+      const code = EXTRA_CODES[ch];
+      for (let k = 1; k <= code.length; k++) {
+        const prefix = code.slice(0, k);
+        if (byCode.has(prefix)) continue;
+        const parent = byCode.get(prefix.slice(0, -1));
+        const via = prefix[k - 1];
+        const node = {
+          id: nodeIdFor(prefix), code: prefix, letter: k === code.length ? ch : "",
+          x: 0, y: 0, shape: via === "." ? "dot" : "dash",
+          parent: parent ? parent.id : null, via, hidden: k !== code.length, added: true
+        };
+        nodes.push(node);
+        byCode.set(prefix, node);
+        added.push(node);
+      }
+    });
+    layoutFullTree(nodes);
+    return nodes;
+  }
+
+  /* One tidy layout for the whole tree: identical pitch for letters, digits
+     and symbols; dash children to the left, dot children to the right.
+     Neighbours move aside automatically, exactly like in the basic tree. */
+  function layoutFullTree(nodes) {
+    const root = nodes.find(n => !n.parent);
+    const children = new Map();
+    nodes.forEach(n => {
+      if (!n.parent) return;
+      if (!children.has(n.parent)) children.set(n.parent, []);
+      children.get(n.parent).push(n);
+    });
+    children.forEach(ch => ch.sort((a, b) => (a.via === "-" ? -1 : 1) - (b.via === "-" ? -1 : 1)));
+    const leaves = [];
+    const setLevels = (n, depth) => {
+      n.depth = depth;
+      n.y = depth === 0 ? 38 : 130 + (depth - 1) * 85;
+      const ch = children.get(n.id) || [];
+      if (!ch.length) leaves.push(n.id);
+      else ch.forEach(c => setLevels(c, depth + 1));
+    };
+    setLevels(root, 0);
+    const spacing = Math.min(63, Math.max(38, 1180 / Math.max(1, leaves.length - 1)));
+    const centre = (leaves.length - 1) / 2;
+    const leafX = new Map(leaves.map((id, i) => [id, 500 + (i - centre) * spacing]));
+    const calcX = n => {
+      const ch = children.get(n.id) || [];
+      if (!ch.length) { n.x = leafX.get(n.id); return n.x; }
+      n.x = ch.reduce((s, c) => s + calcX(c), 0) / ch.length;
+      return n.x;
+    };
+    calcX(root);
+  }
+
+  const SETTINGS_KEY = "morse-settings";
+  function loadSettings() {
+    try {
+      const s = JSON.parse(localStorage.getItem(SETTINGS_KEY));
+      return {
+        lang: s && s.lang === "ru" ? "ru" : "en",
+        keyMode: s && s.keyMode === "dual" ? "dual" : "single",
+        numbers: !!(s && s.numbers),
+        symbols: !!(s && s.symbols)
+      };
+    } catch (_) { return {lang:"en", keyMode:"single", numbers:false, symbols:false}; }
+  }
+  const settings = loadSettings();
+  let lang = settings.lang;
+  let keyMode = settings.keyMode;
+  let numbersOn = settings.numbers, symbolsOn = settings.symbols;
+  function saveSettings() {
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (_) {}
+  }
+  function t(en, ru) { return lang === "ru" ? ru : en; }
+
+  const I18N = [
+    ["#keyLabel", "KEY", "КЛЮЧ"],
+    ["#keySubLabel", "PRESS & HOLD", "УДЕРЖИВАЙ"],
+    ["#modeFree", "FREE PLAY", "СВОБОДНЫЙ ВВОД"],
+    ["#modeTrain", "TRAINING INPUT", "ТРЕНИРОВКА: ВВОД"],
+    ["#modeOutput", "TRAINING OUTPUT", "ТРЕНИРОВКА: ПРИЁМ"],
+    ["#modeExam", "EXAM", "ЭКЗАМЕН"],
+    ["#backspace", "⌫ BACKSPACE", "⌫ УДАЛИТЬ"],
+    ["#clear", "CLEAR", "ОЧИСТИТЬ"],
+    ["#copy", "COPY", "КОПИРОВАТЬ"],
+    ["#skip", "SKIP ⏭", "ПРОПУСТИТЬ ⏭"],
+    ["#answerCheck", "CHECK", "ПРОВЕРИТЬ"],
+    ["#lettersAll", "ALL", "ВСЕ"],
+    ["#lettersNone", "NONE", "НИ ОДНОЙ"],
+    ["#lettersVowels", "VOWELS", "ГЛАСНЫЕ"],
+    ["#lettersCons", "CONSONANTS", "СОГЛАСНЫЕ"],
+    ["#lettersDone", "DONE", "ГОТОВО"],
+    ["#settingsDone", "DONE", "ГОТОВО"],
+    ["#examAbort", "ABORT EXAM", "ПРЕРВАТЬ ЭКЗАМЕН"],
+    ["#examStartBtn", "START EXAM", "НАЧАТЬ ЭКЗАМЕН"],
+    ["#examRetry", "RETRY EXAM", "ПРОЙТИ ЗАНОВО"],
+    ["#examBack", "BACK TO TRAINING", "К ТРЕНИРОВКЕ"],
+    ["#labelLeft", "DOT PATH / DASH PATH", "ПУТЬ ТОЧКИ / ПУТЬ ТИРЕ"],
+    ["#labelRight", "PCB — MK II", "ПЛАТА — MK II"],
+    ["#settingsTitle", "SETTINGS", "НАСТРОЙКИ"],
+    ["#settingsLangLabel", "LANGUAGE / ЯЗЫК", "ЯЗЫК / LANGUAGE"],
+    ["#settingsKeyLabel", "KEY MODE / ТИП КЛЮЧА", "ТИП КЛЮЧА / KEY MODE"],
+    ["#settingsExtraLabel", "EXTRA CHARACTERS / ДОПОЛНИТЕЛЬНО", "ДОПОЛНИТЕЛЬНО / EXTRA CHARACTERS"],
+    ["#level option:nth-child(1)", "LVL 1 · BASIC", "УР 1 · БАЗОВЫЕ"],
+    ["#level option:nth-child(2)", "LVL 2 · A–Z", "УР 2 · А–Я"],
+    ["#level option:nth-child(3)", "LVL 3 · RADIO", "УР 3 · РАДИО"],
+    ["#level option:nth-child(4)", "LVL 4 · PHRASES", "УР 4 · ФРАЗЫ"],
+    ["#outLevel option:nth-child(1)", "LVL 1 · BASIC", "УР 1 · БАЗОВЫЕ"],
+    ["#outLevel option:nth-child(2)", "LVL 2 · A–Z", "УР 2 · А–Я"],
+    ["#outLevel option:nth-child(3)", "LVL 3 · RADIO", "УР 3 · РАДИО"],
+    ["#outLevel option:nth-child(4)", "LVL 4 · PHRASES", "УР 4 · ФРАЗЫ"],
+    ["#examTitleStart", "EXAM MODE", "РЕЖИМ ЭКЗАМЕНА"],
+    ["#examCompleteTitle", "EXAM COMPLETE", "ЭКЗАМЕН ЗАВЕРШЁН"]
+  ];
+  function localizeDynamic() {
+    document.getElementById("mapToggle").textContent = document.body.classList.contains("map-hidden")
+      ? t("◎ SHOW MAP", "◎ ПОКАЗАТЬ КАРТУ") : t("◉ HIDE MAP", "◉ СКРЫТЬ КАРТУ");
+    document.getElementById("mute").textContent = muted ? t("SOUND: OFF", "ЗВУК: ВЫКЛ") : t("SOUND: ON", "ЗВУК: ВКЛ");
+    document.getElementById("hintToggle").textContent = hintsOn ? t("HINT: ON", "ПОДСКАЗКА: ВКЛ") : t("HINT: OFF", "ПОДСКАЗКА: ВЫКЛ");
+    document.getElementById("ledSync").textContent = ledSync ? t("LED SYNC: ON", "СИНХРОНИЗАЦИЯ: ВКЛ") : t("LED SYNC: OFF", "СИНХРОНИЗАЦИЯ: ВЫКЛ");
+    document.getElementById("answerReplay").textContent = playbackActive ? t("STOP ■", "СТОП ■") : t("REPLAY ▶", "ПОВТОР ▶");
+    if (codeBuffer) pendingCodeEl.textContent = " " + codeBuffer + " ";
+    syncLetterButtons();
+  }
+  function applyLocalization() {
+    I18N.forEach(([sel, en, ru]) => {
+      const node = document.querySelector(sel);
+      if (node) node.textContent = t(en, ru);
+    });
+    document.getElementById("hintShort").innerHTML = lang === "ru"
+      ? '<b>короткое</b> (&lt;<span id="hintDotMs">200</span> мс) → <span style="color:var(--green)">точка •</span>'
+      : '<b>short</b> (&lt;<span id="hintDotMs">200</span> ms) → <span style="color:var(--green)">dot •</span>';
+    document.getElementById("hintLong").innerHTML = lang === "ru"
+      ? '<b>долгое</b> (≥<span id="hintDashMs">200</span> мс) → <span style="color:var(--red)">тире —</span>'
+      : '<b>long</b> (≥<span id="hintDashMs">200</span> ms) → <span style="color:var(--red)">dash —</span>';
+    document.getElementById("hintKeys").textContent = lang === "ru"
+      ? "Space / Enter — тоже ключ · стрелки и Z/X — рычаги"
+      : "Space / Enter — also a key · arrows and Z/X for paddle";
+    document.getElementById("examRules").innerHTML = lang === "ru"
+      ? "12 заданий • Карта отключена • Максимум 100 баллов<br />Передача по памяти и приём на слух, без подсказок"
+      : "12 questions • Map disabled • Max 100 points<br />Send from memory and receive by ear, no hints";
+    document.getElementById("examSpeedRule").innerHTML = lang === "ru"
+      ? 'СКОРОСТЬ: <b id="examSpeedLabel">NORMAL</b> — установите переключателем SPEED ниже'
+      : 'SPEED: <b id="examSpeedLabel">NORMAL</b> — set with the SPEED switch below';
+    document.getElementById("examSpeedLabel").textContent = SPEEDS[speedIndex].label;
+    document.querySelectorAll("#settingsModal [data-lang]").forEach(b => b.classList.toggle("active", b.dataset.lang === lang));
+    document.querySelectorAll("#settingsModal [data-extra]").forEach(b => b.classList.toggle("active", !!(b.dataset.extra === "numbers" ? numbersOn : symbolsOn)));
+    document.querySelectorAll("#settingsModal [data-key]").forEach(b => b.classList.toggle("active", b.dataset.key === keyMode));
+    localizeDynamic();
+  }
+
+  const baseNodes = () => lang === "ru" ? RU_NODES : EN_NODES;
+  let NODES = buildFullNodes(baseNodes(), numbersOn, symbolsOn);
+  let LETTERS = baseNodes().filter(n => n.letter).map(n => n.letter);
+  let maxCodeLen = Math.max(...NODES.map(n => n.code.length));
+  let byId = new Map(NODES.map(n => [n.id, n]));
   const childOf = (parentId, signal) =>
     NODES.find(n => n.parent === parentId && n.via === signal) || null;
 
@@ -645,47 +911,61 @@
     return e;
   };
 
-  NODES.filter(n => n.parent).forEach(n => {
-    const p = byId.get(n.parent);
-    const pr = p.shape === "root" ? 16 : 18;
-    const y1 = p.y + pr, y2 = n.y - 18, my = (y1 + y2) / 2;
-    const d = `M ${p.x} ${y1} L ${p.x} ${my} L ${n.x} ${my} L ${n.x} ${y2}`;
-    glowsLayer.appendChild(el("path", {d, class: "trace-glow", "data-glow-edge": n.id}));
-    tracesLayer.appendChild(el("path", {d, class: "trace", "data-edge": n.id}));
-  });
-
-  NODES.forEach(n => {
-    const g = el("g", {class: "node", "data-id": n.id, transform: `translate(${n.x} ${n.y})`});
-    if (n.shape === "root") {
-      g.appendChild(el("circle", {class: "antenna-core", r: 16}));
-      g.appendChild(el("path", {class: "antenna-ray", d: "M0 -16 L0 -27 M-7 -24 L0 -31 M7 -24 L0 -31"}));
-      g.appendChild(el("circle", {cx: 0, cy: -31, r: 2.4, fill: "#d4af37"}));
-    } else {
-      const halo = n.shape === "dot"
-        ? el("circle", {class: "node-halo", r: 44})
-        : el("rect", {class: "node-halo", x: -44, y: -44, width: 88, height: 88, rx: 19});
-      g.appendChild(halo);
-      const shape = n.shape === "dot"
-        ? el("circle", {class: "node-shape", r: 18})
-        : el("rect", {class: "node-shape", x: -18, y: -18, width: 36, height: 36, rx: 6});
-      g.appendChild(shape);
-      const t = el("text", {class: "node-letter", x: 0, y: 1});
-      t.textContent = n.letter;
-      g.appendChild(t);
-      const c = el("text", {class: "node-code", x: 0, y: 31});
-      c.textContent = n.code;
-      g.appendChild(c);
-    }
-    nodesLayer.appendChild(g);
-  });
-
   const svg = document.getElementById("tree");
-  const nodeEls = new Map([...nodesLayer.children].map(g => [g.dataset.id, g]));
-  const edgeEls = new Map([...tracesLayer.children].map(p => [p.dataset.edge, p]));
-  const glowEdgeEls = new Map([...glowsLayer.children].map(p => [p.dataset.glowEdge, p]));
-  const allNodeEls = [...nodesLayer.children];
-  const allEdgeEls = [...tracesLayer.children];
-  const allGlowEls = [...glowsLayer.children];
+  let nodeEls, edgeEls, glowEdgeEls, allNodeEls, allEdgeEls, allGlowEls;
+  function buildSvg() {
+    tracesLayer.replaceChildren();
+    glowsLayer.replaceChildren();
+    nodesLayer.replaceChildren();
+    byId = new Map(NODES.map(n => [n.id, n]));
+    NODES.filter(n => n.parent).forEach(n => {
+      const p = byId.get(n.parent);
+      const pr = p.shape === "root" ? 16 : 18;
+      const y1 = p.y + pr, y2 = n.y - 18, my = (y1 + y2) / 2;
+      const d = `M ${p.x} ${y1} L ${p.x} ${my} L ${n.x} ${my} L ${n.x} ${y2}`;
+      glowsLayer.appendChild(el("path", {d, class: "trace-glow", "data-glow-edge": n.id}));
+      tracesLayer.appendChild(el("path", {d, class: "trace", "data-edge": n.id}));
+    });
+    NODES.forEach(n => {
+      const g = el("g", {class: "node" + (n.hidden ? " mini" : ""), "data-id": n.id, transform: `translate(${n.x} ${n.y})`});
+      if (n.shape === "root") {
+        g.appendChild(el("circle", {class: "antenna-core", r: 16}));
+        g.appendChild(el("path", {class: "antenna-ray", d: "M0 -16 L0 -27 M-7 -24 L0 -31 M7 -24 L0 -31"}));
+        g.appendChild(el("circle", {cx: 0, cy: -31, r: 2.4, fill: "#d4af37"}));
+      } else if (n.hidden) {
+        // Empty prefix nodes are full-size LEDs — only the text is omitted.
+        g.appendChild(n.shape === "dot"
+          ? el("circle", {class: "node-halo", r: 44})
+          : el("rect", {class: "node-halo", x: -44, y: -44, width: 88, height: 88, rx: 19}));
+        g.appendChild(n.shape === "dot"
+          ? el("circle", {class: "node-shape", r: 18})
+          : el("rect", {class: "node-shape", x: -18, y: -18, width: 36, height: 36, rx: 6}));
+      } else {
+        const halo = n.shape === "dot"
+          ? el("circle", {class: "node-halo", r: 44})
+          : el("rect", {class: "node-halo", x: -44, y: -44, width: 88, height: 88, rx: 19});
+        g.appendChild(halo);
+        const shape = n.shape === "dot"
+          ? el("circle", {class: "node-shape", r: 18})
+          : el("rect", {class: "node-shape", x: -18, y: -18, width: 36, height: 36, rx: 6});
+        g.appendChild(shape);
+        const t = el("text", {class: "node-letter", x: 0, y: 1});
+        t.textContent = n.letter;
+        g.appendChild(t);
+        const c = el("text", {class: "node-code", x: 0, y: 31});
+        c.textContent = n.code;
+        g.appendChild(c);
+      }
+      nodesLayer.appendChild(g);
+    });
+    nodeEls = new Map([...nodesLayer.children].map(g => [g.dataset.id, g]));
+    edgeEls = new Map([...tracesLayer.children].map(p => [p.dataset.edge, p]));
+    glowEdgeEls = new Map([...glowsLayer.children].map(p => [p.dataset.glowEdge, p]));
+    allNodeEls = [...nodesLayer.children];
+    allEdgeEls = [...tracesLayer.children];
+    allGlowEls = [...glowsLayer.children];
+  }
+  buildSvg();
 
   /* Narrow screens use a tighter horizontal pitch so the LEDs stay readable. */
   let compact = false;
@@ -694,9 +974,12 @@
   const px = x => compact ? 500 + (x - 500) * 0.62 : x;
   function applyLayout() {
     compact = window.innerWidth < 640;
-    svg.setAttribute("viewBox", compact ? "190 0 620 440" : "0 0 1000 470");
-    labelLeftEl.setAttribute("x", compact ? "205" : "14");
-    labelRightEl.setAttribute("x", compact ? "795" : "986");
+    const xs = NODES.map(n => px(n.x));
+    const minX = Math.min(...xs) - 55, maxX = Math.max(...xs) + 55;
+    const h = Math.max(...NODES.map(n => n.y)) + 70;
+    svg.setAttribute("viewBox", `${Math.round(minX)} 0 ${Math.round(maxX - minX)} ${h}`);
+    labelLeftEl.setAttribute("x", Math.round(minX + 8));
+    labelRightEl.setAttribute("x", Math.round(maxX - 8));
     NODES.forEach(n => nodeEls.get(n.id).setAttribute("transform", `translate(${px(n.x)} ${n.y})`));
     NODES.filter(n => n.parent).forEach(n => {
       const p = byId.get(n.parent);
@@ -894,33 +1177,45 @@
   /* ------------------------------------------------------------------ *
    *  Practice mode: tasks, generator, game loop
    * ------------------------------------------------------------------ */
-  const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+  const EN_BASE = ["E", "T", "I", "A", "N", "M"];
+  const RU_BASE = ["Е", "Т", "И", "А", "Н", "М"];
+  const EN_WORDS = ["SOS", "CQ", "QTH", "HI", "OK", "YES", "NO", "CODE", "TEST", "WAVE", "DX", "QRZ"];
+  const RU_WORDS = ["СОС", "МИР", "КОД", "РАДИО", "СВЯЗЬ", "ПРИЕМ", "ЗВУК", "КЛЮЧ", "СИГНАЛ", "ВОЛНА"];
+  const EN_PHRASES = ["HELLO WORLD", "SEND HELP", "MORSE CODE", "GOOD LUCK", "TRAINING MODE", "CQ CQ CQ", "TEST SIGNAL"];
+  const RU_PHRASES = ["ПРИВЕТ МИР", "ЖДУ ОТВЕТ", "АЗБУКА МОРЗЕ", "ПРИЕМ ПОНЯЛ", "ВСЕМ ПРИВЕТ"];
+  const VOWELS_EN = ["A", "E", "I", "O", "U"];
+  const VOWELS_RU = ["А", "Е", "И", "О", "У", "Э", "Ю", "Я"];
+  const baseLetters = () => lang === "ru" ? RU_BASE : EN_BASE;
+  const wordsPool = () => lang === "ru" ? RU_WORDS : EN_WORDS;
+  const phrasesPool = () => lang === "ru" ? RU_PHRASES : EN_PHRASES;
+  const vowels = () => lang === "ru" ? VOWELS_RU : VOWELS_EN;
   const LEVELS = [
-    {title:"BASIC LETTERS", gen: () => pick(["E", "T", "I", "A", "N", "M"])},
+    {title:"BASIC LETTERS", gen: () => pick(baseLetters())},
     {title:"ALL LETTERS",   gen: () => pickPoolLetter()},
-    {title:"RADIO CODES",   gen: () => pick(["SOS", "CQ", "QTH", "HI", "OK", "YES", "NO", "CODE", "TEST", "WAVE", "DX", "QRZ"])},
-    {title:"PHRASES",       gen: () => pick(["HELLO WORLD", "SEND HELP", "MORSE CODE", "GOOD LUCK", "TRAINING MODE", "CQ CQ CQ", "TEST SIGNAL"])}
+    {title:"RADIO CODES",   gen: () => pick(wordsPool())},
+    {title:"PHRASES",       gen: () => pick(phrasesPool())}
   ];
+  const RU_TITLES = ["БАЗОВЫЕ БУКВЫ", "ВЕСЬ АЛФАВИТ", "РАДИОКОДЫ", "ФРАЗЫ"];
   const TASKS_PER_LEVEL = 10;
   const pick = arr => arr[Math.floor(Math.random() * arr.length)];
 
-  /* Shared letter pool for Level 2 — used by both training modes. */
-  const POOL_KEY = "morse-level2-letters";
-  const VOWELS = ["A", "E", "I", "O", "U"];
+  /* Shared letter pool for Level 2 — one pool per language, used by both training modes. */
+  const POOL_KEY = "morse-level2-letters-";
+  const poolKey = () => POOL_KEY + lang;
   let lastPoolLetter = null;
   function loadLetterPool() {
     try {
-      const raw = JSON.parse(localStorage.getItem(POOL_KEY));
+      const raw = JSON.parse(localStorage.getItem(poolKey()));
       if (Array.isArray(raw)) {
-        const valid = [...new Set(raw.filter(c => /^[A-Z]$/.test(c)))];
-        if (valid.length) return LETTERS.filter(c => valid.includes(c));
+        const valid = [...new Set(raw.filter(c => poolChars().includes(c)))];
+        if (valid.length) return poolChars().filter(c => valid.includes(c));
       }
     } catch (_) {}
-    return [...LETTERS];
+    return [...poolChars()];
   }
   let selectedLetters = loadLetterPool();
   function saveLetterPool() {
-    try { localStorage.setItem(POOL_KEY, JSON.stringify(selectedLetters)); } catch (_) {}
+    try { localStorage.setItem(poolKey(), JSON.stringify(selectedLetters)); } catch (_) {}
   }
   function pickPoolLetter() {
     const pool = selectedLetters.length ? selectedLetters : LETTERS;
@@ -930,7 +1225,7 @@
     return ch;
   }
   function syncLetterButtons() {
-    const label = "LETTERS (" + selectedLetters.length + ")";
+    const label = t("LETTERS", "БУКВЫ") + " (" + selectedLetters.length + ")";
     ["lettersInputBtn", "lettersOutputBtn"].forEach(id => {
       const b = document.getElementById(id);
       b.hidden = levelIndex !== 1;
@@ -974,7 +1269,7 @@
     }
   }
   function renderTrainMeta() {
-    levelLabel.textContent = `LEVEL ${levelIndex + 1} · ${LEVELS[levelIndex].title} · (${Math.min(tasksDone + 1, TASKS_PER_LEVEL)}/${TASKS_PER_LEVEL})`;
+    levelLabel.textContent = `${t("LEVEL", "УРОВЕНЬ")} ${levelIndex + 1} · ${t(LEVELS[levelIndex].title, RU_TITLES[levelIndex])} · (${Math.min(tasksDone + 1, TASKS_PER_LEVEL)}/${TASKS_PER_LEVEL})`;
     streakEl.textContent = streak;
     scoreEl.textContent = score;
     progressFill.style.width = ((Math.min(tasksDone, TASKS_PER_LEVEL - 1) + 1) / TASKS_PER_LEVEL * 100) + "%";
@@ -1103,6 +1398,8 @@
     clearInputTimers();
     clearFeedback();
     closeLettersPanel(true);
+    closeSettings();
+    stopPaddle();
     mode = next;
     document.body.classList.remove("mode-free", "mode-train-input", "mode-train-output", "mode-exam");
     document.body.classList.add("mode-" + mode);
@@ -1143,7 +1440,7 @@
   const replayBtn = document.getElementById("answerReplay");
   const qwertyEl = document.getElementById("qwerty");
   const outLevelSelect = document.getElementById("outLevel");
-  const codeOf = new Map(NODES.filter(n => n.letter).map(n => [n.letter, n.code]));
+  let codeOf = new Map(NODES.filter(n => n.letter).map(n => [n.letter, n.code]));
 
   let ledSync = true;
   let playbackToken = 0;
@@ -1168,7 +1465,7 @@
     playbackTimers.clear();
     stopTone();
     playbackActive = false;
-    replayBtn.textContent = "REPLAY ▶";
+    replayBtn.textContent = t("REPLAY ▶", "ПОВТОР ▶");
     clearLit();
   }
   function waitPlay(ms, token) {
@@ -1191,7 +1488,7 @@
     abortPlayback();
     const token = playbackToken;
     playbackActive = true;
-    replayBtn.textContent = "STOP ■";
+    replayBtn.textContent = t("STOP ■", "СТОП ■");
     setStatus("PLAYING…", true);
     const s = cfg();
     for (let i = 0; i < target.length; i++) {
@@ -1216,7 +1513,7 @@
     if (token === playbackToken) {
       stopTone();
       playbackActive = false;
-      replayBtn.textContent = "REPLAY ▶";
+      replayBtn.textContent = t("REPLAY ▶", "ПОВТОР ▶");
       setStatus("READY · TYPE YOUR ANSWER · STREAK " + streak + " / SCORE " + score);
     }
   }
@@ -1241,7 +1538,8 @@
 
   function maybeAutoCheck() {
     if (mode === "exam") return;
-    if (levelIndex <= 1 && /^[A-Z]$/.test(answerInput.value.trim())) checkAnswer();
+    const val = answerInput.value.trim();
+    if (levelIndex <= 1 && val.length === 1 && poolChars().includes(val)) checkAnswer();
   }
 
   function checkAnswer() {
@@ -1315,6 +1613,55 @@
     else abortPlayback();
   }
 
+  /* ---------- settings: language + keyer ---------- */
+  const settingsModal = document.getElementById("settingsModal");
+  function openSettings() { applyLocalization(); settingsModal.hidden = false; }
+  function closeSettings() { settingsModal.hidden = true; }
+  function rebuildTree() {
+    NODES = buildFullNodes(baseNodes(), numbersOn, symbolsOn);
+    LETTERS = baseNodes().filter(n => n.letter).map(n => n.letter);
+    maxCodeLen = Math.max(...NODES.map(n => n.code.length));
+    selectedLetters = loadLetterPool();
+    codeOf = new Map(NODES.filter(n => n.letter).map(n => [n.letter, n.code]));
+    lastPoolLetter = null;
+    buildSvg();
+    resetPath();
+    clearHint();
+    applyLayout();
+    applyLocalization();
+    buildQwerty();
+    document.getElementById("answerInput").value = "";
+    document.getElementById("examInput").value = "";
+    if (mode === "train-input") startTask();
+    else if (mode === "train-output") startOutputTask();
+    else render();
+  }
+  function applyLanguage(next) {
+    if (next === lang) return;
+    lang = next; settings.lang = lang; saveSettings();
+    rebuildTree();
+  }
+  function applyExtras() {
+    settings.numbers = numbersOn; settings.symbols = symbolsOn; saveSettings();
+    rebuildTree();
+  }
+  function applyKeyMode(next) {
+    if (next === keyMode) return;
+    keyMode = next; settings.keyMode = keyMode; saveSettings();
+    stopPaddle();
+    document.body.classList.toggle("key-dual", keyMode === "dual");
+    document.getElementById("paddle").hidden = keyMode !== "dual";
+    applyLocalization();
+  }
+  document.querySelectorAll("[data-lang]").forEach(b => b.addEventListener("click", () => applyLanguage(b.dataset.lang)));
+  document.querySelectorAll("#settingsModal [data-key]").forEach(b => b.addEventListener("click", () => applyKeyMode(b.dataset.key)));
+  document.querySelectorAll("#settingsModal [data-extra]").forEach(b => b.addEventListener("click", () => {
+    if (b.dataset.extra === "numbers") numbersOn = !numbersOn;
+    else symbolsOn = !symbolsOn;
+    applyExtras();
+  }));
+  settingsModal.addEventListener("click", e => { if (e.target === settingsModal) closeSettings(); });
+
   /* ---------- letter pool modal ---------- */
   const lettersModal = document.getElementById("lettersModal");
   const letterGrid = document.getElementById("letterGrid");
@@ -1331,7 +1678,7 @@
   }
   function renderLetterGrid() {
     letterGrid.replaceChildren();
-    LETTERS.forEach(ch => {
+    poolChars().forEach(ch => {
       const b = document.createElement("button");
       b.type = "button";
       b.className = "lbtn" + (selectedLetters.includes(ch) ? " active" : "");
@@ -1367,21 +1714,21 @@
     const i = selectedLetters.indexOf(ch);
     if (i >= 0) selectedLetters.splice(i, 1);
     else selectedLetters.push(ch);
-    selectedLetters.sort((a, b) => LETTERS.indexOf(a) - LETTERS.indexOf(b));
+    selectedLetters.sort((a, b) => poolChars().indexOf(a) - poolChars().indexOf(b));
     commitLetterPool();
   });
 
   document.getElementById("lettersAll").addEventListener("click", () => {
-    selectedLetters = [...LETTERS]; commitLetterPool();
+    selectedLetters = [...poolChars()]; commitLetterPool();
   });
   document.getElementById("lettersNone").addEventListener("click", () => {
     selectedLetters = []; commitLetterPool();
   });
   document.getElementById("lettersVowels").addEventListener("click", () => {
-    selectedLetters = [...VOWELS]; commitLetterPool();
+    selectedLetters = [...vowels()]; commitLetterPool();
   });
   document.getElementById("lettersCons").addEventListener("click", () => {
-    selectedLetters = LETTERS.filter(c => !VOWELS.includes(c)); commitLetterPool();
+    selectedLetters = poolChars().filter(c => !vowels().includes(c)); commitLetterPool();
   });
   lettersDone.addEventListener("click", () => closeLettersPanel(false));
   document.getElementById("lettersClose").addEventListener("click", () => closeLettersPanel(false));
@@ -1392,28 +1739,46 @@
     b.addEventListener("click", e => { e.preventDefault(); openLettersPanel(); b.blur(); });
   });
   window.addEventListener("keydown", e => {
-    if (e.key === "Escape" && !lettersModal.hidden) { e.preventDefault(); closeLettersPanel(false); }
+    if (e.key === "Escape") {
+      if (!lettersModal.hidden) { e.preventDefault(); closeLettersPanel(false); }
+      else if (!settingsModal.hidden) { e.preventDefault(); closeSettings(); }
+    }
   });
 
-  /* compact on-screen QWERTY */
-  ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"].forEach(row => {
-    const line = document.createElement("div");
-    line.className = "qwerty-row";
-    for (const ch of row) {
-      const b = document.createElement("button");
-      b.type = "button"; b.className = "qkey"; b.textContent = ch; b.dataset.key = ch;
-      line.appendChild(b);
+  /* compact on-screen keyboard — layout follows the current language */
+  function buildQwerty() {
+    qwertyEl.replaceChildren();
+    const rows = lang === "ru" ? ["ЙЦУКЕНГШЩЗХЪ", "ФЫВАПРОЛДЖЭ", "ЯЧСМИТЬБЮ"] : ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"];
+    rows.forEach(row => {
+      const line = document.createElement("div");
+      line.className = "qwerty-row";
+      for (const ch of row) {
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "qkey"; b.textContent = ch; b.dataset.key = ch;
+        line.appendChild(b);
+      }
+      qwertyEl.appendChild(line);
+    });
+    if (numbersOn || symbolsOn) {
+      const extraRow = document.createElement("div");
+      extraRow.className = "qwerty-row";
+      extraChars().forEach(ch => {
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "qkey"; b.textContent = ch; b.dataset.key = ch;
+        extraRow.appendChild(b);
+      });
+      qwertyEl.insertBefore(extraRow, qwertyEl.firstChild);
     }
-    qwertyEl.appendChild(line);
-  });
-  const lastRow = document.createElement("div");
-  lastRow.className = "qwerty-row";
-  [["SPACE", " "], ["⌫", "BACK"]].forEach(([label, key]) => {
-    const b = document.createElement("button");
-    b.type = "button"; b.className = "qkey wide"; b.textContent = label; b.dataset.key = key;
-    lastRow.appendChild(b);
-  });
-  qwertyEl.appendChild(lastRow);
+    const lastRow = document.createElement("div");
+    lastRow.className = "qwerty-row";
+    [[t("SPACE", "ПРОБЕЛ"), " "], ["⌫", "BACK"]].forEach(([label, key]) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "qkey wide"; b.textContent = label; b.dataset.key = key;
+      lastRow.appendChild(b);
+    });
+    qwertyEl.appendChild(lastRow);
+  }
+  buildQwerty();
 
   qwertyEl.addEventListener("pointerdown", e => {
     const b = e.target.closest(".qkey");
@@ -1425,7 +1790,8 @@
     answerInput.value = answerInput.value.toUpperCase();
     renderEcho();
     maybeAutoCheck();
-    try { answerInput.focus({preventScroll:true}); } catch (_) {}
+    // Keep the app keyboard self-contained: never pull up the phone's native keyboard.
+    answerInput.blur();
     b.classList.add("hit");
     const t = setTimeout(() => { hitTimers.delete(t); b.classList.remove("hit"); }, 130);
     hitTimers.add(t);
@@ -1472,8 +1838,9 @@
   }
   function buildExamQuestions() {
     const qs = [];
-    for (let i = 0; i < 3; i++) qs.push({block:1, type:"input",  kind:"letter", target:pick(LETTERS),            weight:5});
-    for (let i = 0; i < 3; i++) qs.push({block:2, type:"output", kind:"letter", target:pick(LETTERS),            weight:5});
+    const singles = poolChars();
+    for (let i = 0; i < 3; i++) qs.push({block:1, type:"input",  kind:"letter", target:pick(singles),            weight:5});
+    for (let i = 0; i < 3; i++) qs.push({block:2, type:"output", kind:"letter", target:pick(singles),            weight:5});
     for (let i = 0; i < 3; i++) qs.push({block:3, type:"input",  kind:"word",   target:pick(EXAM_WORDS),         weight:10});
     for (let i = 0; i < 3; i++) qs.push({block:4, type:"output", kind:"phrase", target:pick(EXAM_PHRASES),       weight:EXAM_WEIGHTS[i]});
     return qs;
@@ -1653,6 +2020,8 @@
   function startExam() {
     leaveExam();
     examActive = true; examPhase = "question";
+    document.getElementById("settingsBtn").disabled = true;
+    closeSettings();
     document.body.classList.add("map-hidden");
     setSpeedDisabled(true);
     examQuestions = buildExamQuestions();
@@ -1664,6 +2033,7 @@
   }
   function leaveExam() {
     examActive = false; examPhase = "idle";
+    document.getElementById("settingsBtn").disabled = false;
     if (examAdvanceTimer) { clearTimeout(examAdvanceTimer); examAdvanceTimer = null; }
     abortPlayback(); clearInputTimers();
     document.body.classList.remove("map-hidden");
@@ -1704,12 +2074,14 @@
     keyEl.classList.remove("pressed", "dot-active", "dash-active");
 
     const duration = performance.now() - pressStart;
-    const signal = duration < cfg().threshold ? "." : "-";
+    commitSignal(duration < cfg().threshold ? "." : "-");
+  }
 
+  /* Shared signal path for both single key and dual paddle. */
+  function commitSignal(signal) {
     const parentId = pathIds.length ? pathIds[pathIds.length - 1] : "root";
     const next = childOf(parentId, signal);
-
-    if (!next || codeBuffer.length >= 4) {
+    if (!next || codeBuffer.length >= maxCodeLen) {
       flashError();
       if (mode === "train-input" && !advancing) trainingMistake();
       if (mode === "exam" && examActive) examOnLetter(null);
@@ -1718,15 +2090,68 @@
       clearWordTimer();
       return;
     }
-
     codeBuffer += signal;
     pathIds.push(next.id);
     lightPath(pathIds, codeBuffer.split(""));
     render();
-
     clearLetterTimer();
     letterTimer = setTimeout(commitLetter, cfg().letter);
   }
+
+  /* ---------- dual paddle keyer ---------- */
+  const padDot = document.getElementById("padDot");
+  const padDash = document.getElementById("padDash");
+  let paddleDot = false, paddleDash = false, paddleTimer = null, paddleToneTimer = null, paddleTurn = ".";
+  function stopPaddle() {
+    if (paddleTimer) { clearInterval(paddleTimer); paddleTimer = null; }
+    if (paddleToneTimer) { clearTimeout(paddleToneTimer); paddleToneTimer = null; }
+    paddleDot = paddleDash = false;
+    padDot.classList.remove("pressed");
+    padDash.classList.remove("pressed");
+    stopTone();
+  }
+  function paddleEmit(signal) {
+    commitSignal(signal);
+    startTone();
+    if (paddleToneTimer) clearTimeout(paddleToneTimer);
+    paddleToneTimer = setTimeout(() => { paddleToneTimer = null; stopTone(); }, Math.max(30, cfg().unit));
+  }
+  function paddleTick() {
+    if (!paddleDot && !paddleDash) return;
+    let sig;
+    if (paddleDot && paddleDash) { sig = paddleTurn; paddleTurn = sig === "." ? "-" : "."; }
+    else sig = paddleDot ? "." : "-";
+    paddleEmit(sig);
+  }
+  function paddlePress(which, source) {
+    if (keyMode !== "dual" || mode === "train-output") return;
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+    if (which === ".") { paddleDot = true; padDot.classList.add("pressed"); }
+    else { paddleDash = true; padDash.classList.add("pressed"); }
+    clearLetterTimer(); clearWordTimer();
+    paddleTurn = ".";
+    paddleEmit(which);
+    if (paddleTimer) clearInterval(paddleTimer);
+    paddleTimer = setInterval(paddleTick, cfg().unit * 2);
+    void source;
+  }
+  function paddleRelease(which) {
+    if (which === ".") { paddleDot = false; padDot.classList.remove("pressed"); }
+    else { paddleDash = false; padDash.classList.remove("pressed"); }
+    if (!paddleDot && !paddleDash) {
+      if (paddleTimer) { clearInterval(paddleTimer); paddleTimer = null; }
+      if (paddleToneTimer) { clearTimeout(paddleToneTimer); paddleToneTimer = null; }
+      stopTone();
+    }
+  }
+  padDot.addEventListener("pointerdown", e => { e.preventDefault(); paddlePress(".", "pointer"); });
+  padDot.addEventListener("pointerup", e => { e.preventDefault(); paddleRelease("."); });
+  padDot.addEventListener("pointercancel", () => paddleRelease("."));
+  padDot.addEventListener("pointerleave", () => paddleRelease("."));
+  padDash.addEventListener("pointerdown", e => { e.preventDefault(); paddlePress("-", "pointer"); });
+  padDash.addEventListener("pointerup", e => { e.preventDefault(); paddleRelease("-"); });
+  padDash.addEventListener("pointercancel", () => paddleRelease("-"));
+  padDash.addEventListener("pointerleave", () => paddleRelease("-"));
 
   /* ------------------------------------------------------------------ *
    *  Input: pointer (mouse + touch) and keyboard
@@ -1743,14 +2168,30 @@
   keyEl.addEventListener("lostpointercapture", () => release("pointer"));
   keyEl.addEventListener("contextmenu", e => e.preventDefault());
 
+  const typingAnswer = () => mode === "train-output" || (mode === "exam" && examActive && currentExamQuestion()?.type === "output");
+  const dotCodes = ["ArrowDown", "ArrowLeft", "KeyZ", "Period"];
+  const dashCodes = ["ArrowUp", "ArrowRight", "KeyX", "Minus"];
   window.addEventListener("keydown", e => {
-    if (mode === "exam" && examActive && currentExamQuestion()?.type === "output") {
-      if (e.code === "Enter") { e.preventDefault(); examCheckAnswer(); }
-      return; // letters and spaces belong to the exam answer field
+    if (keyMode === "dual" && !typingAnswer()) {
+      const sig = dotCodes.includes(e.code) ? "." : dashCodes.includes(e.code) ? "-" : null;
+      if (sig) { e.preventDefault(); if (!e.repeat) paddlePress(sig, "key"); return; }
     }
-    if (mode === "train-output") {
-      if (e.code === "Enter") { e.preventDefault(); checkAnswer(); }
-      return; // letters and spaces belong to the answer field
+    if (typingAnswer()) {
+      if (e.code === "Enter") { e.preventDefault(); mode === "exam" ? examCheckAnswer() : checkAnswer(); return; }
+      // Physical keyboard still works even after the app keyboard blurred the field.
+      const field = mode === "exam" ? examInputEl : answerInput;
+      if (e.target instanceof Element && e.target.closest("input, textarea")) return;
+      if (e.code === "Backspace") {
+        e.preventDefault(); field.value = field.value.slice(0, -1);
+        if (mode !== "exam") { renderEcho(); maybeAutoCheck(); }
+        return;
+      }
+      const ch = e.key;
+      if (ch.length === 1 && /[a-zа-яё0-9.,?!\/=@\-]/i.test(ch)) {
+        e.preventDefault(); field.value = (field.value + ch).toUpperCase();
+        if (mode !== "exam") { renderEcho(); maybeAutoCheck(); }
+      }
+      return;
     }
     if (e.code !== "Space" && e.code !== "Enter") return;
     const t = e.target;
@@ -1760,6 +2201,10 @@
     press("key");
   });
   window.addEventListener("keyup", e => {
+    if (keyMode === "dual" && !typingAnswer()) {
+      if (dotCodes.includes(e.code)) { paddleRelease("."); return; }
+      if (dashCodes.includes(e.code)) { paddleRelease("-"); return; }
+    }
     if (e.code !== "Space" && e.code !== "Enter") return;
     e.preventDefault();
     release("key");
@@ -1767,6 +2212,7 @@
   window.addEventListener("blur", () => {
     if (sources.has("key")) release("key");
     if (sources.has("pointer")) release("pointer");
+    stopPaddle();
   });
 
   /* ------------------------------------------------------------------ *
@@ -1817,7 +2263,7 @@
     muted = !muted;
     if (muted) stopTone();
     const b = document.getElementById("mute");
-    b.textContent = muted ? "SOUND: OFF" : "SOUND: ON";
+    b.textContent = muted ? t("SOUND: OFF", "ЗВУК: ВЫКЛ") : t("SOUND: ON", "ЗВУК: ВКЛ");
     b.classList.toggle("off", muted);
     b.classList.toggle("on", !muted);
   });
@@ -1826,10 +2272,14 @@
     b.addEventListener("click", e => { e.preventDefault(); setSpeed(Number(b.dataset.speed)); b.blur(); });
   });
 
+  bind("settingsBtn", openSettings);
+  bind("settingsClose", closeSettings);
+  bind("settingsDone", closeSettings);
+
   bind("mapToggle", () => {
     const hidden = document.body.classList.toggle("map-hidden");
     const b = document.getElementById("mapToggle");
-    b.textContent = hidden ? "◎ SHOW MAP" : "◉ HIDE MAP";
+    b.textContent = hidden ? t("◎ SHOW MAP", "◎ ПОКАЗАТЬ КАРТУ") : t("◉ HIDE MAP", "◉ СКРЫТЬ КАРТУ");
     b.classList.toggle("off", hidden);
     b.setAttribute("aria-pressed", String(hidden));
   });
@@ -1867,7 +2317,7 @@
   bind("hintToggle", () => {
     hintsOn = !hintsOn;
     const b = document.getElementById("hintToggle");
-    b.textContent = "HINT: " + (hintsOn ? "ON" : "OFF");
+    b.textContent = hintsOn ? t("HINT: ON", "ПОДСКАЗКА: ВКЛ") : t("HINT: OFF", "ПОДСКАЗКА: ВЫКЛ");
     b.classList.toggle("on", hintsOn);
     b.classList.toggle("off", !hintsOn);
     updateHint();
@@ -1892,13 +2342,16 @@
   bind("ledSync", () => {
     ledSync = !ledSync;
     const b = document.getElementById("ledSync");
-    b.textContent = "LED SYNC: " + (ledSync ? "ON" : "OFF");
+    b.textContent = ledSync ? t("LED SYNC: ON", "СИНХРОНИЗАЦИЯ: ВКЛ") : t("LED SYNC: OFF", "СИНХРОНИЗАЦИЯ: ВЫКЛ");
     b.classList.toggle("on", ledSync);
     b.classList.toggle("off", !ledSync);
     if (!ledSync) clearLit();
   });
 
   document.getElementById("mute").classList.add("on");
+  document.body.classList.toggle("key-dual", keyMode === "dual");
+  document.getElementById("paddle").hidden = keyMode !== "dual";
+  applyLocalization();
   syncLetterButtons();
   render();
 })();
