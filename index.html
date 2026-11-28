@@ -98,34 +98,40 @@
   #tree{display:block;width:100%;height:100%}
 
   /* No SVG filters: glow is a second shape whose opacity is composited by the GPU. */
-  .trace{fill:none;stroke:var(--gold-soft);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;opacity:.62;transition:stroke .06s linear,opacity .06s linear}
-  .trace.dot-lit{stroke:var(--green);opacity:1;transition:none}
-  .trace.dash-lit{stroke:var(--red);opacity:1;transition:none}
-  .trace.error-lit{stroke:var(--red);opacity:1;transition:none}
+  .trace{fill:none;stroke:var(--gold-soft);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;opacity:.62;transition:stroke .14s ease-out,opacity .14s ease-out}
+  .trace.dot-lit{stroke:var(--green);opacity:1}
+  .trace.dash-lit{stroke:var(--red);opacity:1}
+  .trace.error-lit{stroke:var(--red);opacity:1}
+  .trace-glow{fill:none;stroke:transparent;stroke-width:11;stroke-linecap:round;stroke-linejoin:round;opacity:0;pointer-events:none;transition:stroke .14s ease-out,opacity .14s ease-out}
+  .trace-glow.dot-lit{stroke:rgba(0,255,65,.2);opacity:1}
+  .trace-glow.dash-lit{stroke:rgba(255,42,42,.2);opacity:1}
+  .trace-glow.error-lit{stroke:rgba(255,42,42,.24);opacity:1}
 
-  .node-shape{fill:var(--led-off);stroke:var(--gold-dim);stroke-width:2;will-change:fill,stroke;transition:fill .06s linear,stroke .06s linear}
-  .node-halo{fill:transparent;opacity:0;pointer-events:none;will-change:opacity;transition:opacity .06s linear}
-  .node .node-letter{fill:var(--gold);font-family:var(--mono);font-size:15px;font-weight:700;text-anchor:middle;dominant-baseline:central;pointer-events:none;transition:fill .06s linear}
+  .node-shape{fill:var(--led-off);stroke:var(--gold-dim);stroke-width:2;will-change:fill,stroke;transition:fill .13s ease-out,stroke .13s ease-out}
+  .node-halo{fill:transparent;opacity:0;pointer-events:none;will-change:opacity,transform;transform-box:fill-box;transform-origin:center;transition:opacity .16s ease-out,transform .16s ease-out}
+  .node .node-letter{fill:var(--gold);font-family:var(--mono);font-size:15px;font-weight:700;text-anchor:middle;dominant-baseline:central;pointer-events:none;transition:fill .13s ease-out,text-shadow .13s ease-out}
   .node text.node-code{fill:rgba(212,175,55,.4);font-family:var(--mono);font-size:9px;text-anchor:middle;pointer-events:none;letter-spacing:.08em}
-  @keyframes haloPulse{50%{opacity:.42}}
+  /* pulse uses transform so opacity stays free for smooth on/off fades */
+  @keyframes haloPulse{50%{transform:scale(1.14)}}
 
   /* training hint — before active rules so live input wins */
   .node.hint-node .node-shape{stroke:var(--gold);stroke-dasharray:4 3;opacity:.85}
   .node.hint-target .node-shape{stroke:#ffe08a;stroke-width:3;stroke-dasharray:none}
-  .node.hint-target .node-halo{fill:var(--gold);opacity:.2;animation:haloPulse 1.15s ease-in-out infinite}
-  .trace.hint-path{stroke:rgba(212,175,55,.62);stroke-dasharray:6 5;opacity:.9}
+  .node.hint-target .node-halo{fill:url(#glowGold);opacity:.8;animation:haloPulse 1.15s ease-in-out infinite}
+  .trace.hint-path{stroke:rgba(212,175,55,.62);stroke-dasharray:6 5;opacity:.9;animation:hintFlow 1.4s linear infinite}
+  @keyframes hintFlow{to{stroke-dashoffset:-22}}
 
-  .node.dot-lit .node-shape{fill:var(--green);stroke:var(--green);transition:none}
-  .node.dash-lit .node-shape{fill:var(--red);stroke:var(--red);transition:none}
-  .node.dot-lit .node-halo{fill:var(--green);opacity:.26;transition:none;animation:haloPulse 1.1s ease-in-out infinite}
-  .node.dash-lit .node-halo{fill:var(--red);opacity:.26;transition:none;animation:haloPulse 1.1s ease-in-out infinite}
-  .node.dot-lit .node-letter{fill:#052b0e}
-  .node.dash-lit .node-letter{fill:#2b0505}
-  .node.error-lit .node-shape{fill:var(--red);stroke:var(--red);transition:none}
-  .node.error-lit .node-halo{fill:var(--red);opacity:.3;animation:none}
+  .node.dot-lit .node-shape{fill:var(--green);stroke:var(--green)}
+  .node.dash-lit .node-shape{fill:var(--red);stroke:var(--red)}
+  .node.dot-lit .node-halo{fill:url(#glowGreen);opacity:.85;animation:haloPulse 1.1s ease-in-out infinite}
+  .node.dash-lit .node-halo{fill:url(#glowRed);opacity:.85;animation:haloPulse 1.1s ease-in-out infinite}
+  .node.dot-lit .node-letter{fill:#052b0e;text-shadow:0 0 4px rgba(255,255,255,.35)}
+  .node.dash-lit .node-letter{fill:#2b0505;text-shadow:0 0 4px rgba(255,255,255,.35)}
+  .node.error-lit .node-shape{fill:var(--red);stroke:var(--red)}
+  .node.error-lit .node-halo{fill:url(#glowRed);opacity:.9;animation:none}
   .node.error-lit .node-letter{fill:#2b0505}
-  .node.wave-lit .node-shape{fill:var(--green);stroke:#c9ffd6;transition:none}
-  .node.wave-lit .node-halo{fill:var(--green);opacity:.3;animation:none}
+  .node.wave-lit .node-shape{fill:var(--green);stroke:#c9ffd6}
+  .node.wave-lit .node-halo{fill:url(#glowGreen);opacity:.9;animation:none}
   .node.wave-lit .node-letter{fill:#052b0e}
 
   .antenna-core{fill:#191b19;stroke:var(--gold);stroke-width:2.2}
@@ -229,10 +235,10 @@
     color:rgba(212,175,55,.28);padding:0 .04em;transition:color .2s,text-shadow .2s;
   }
   .t-char.done{color:var(--green);text-shadow:0 0 10px rgba(0,255,65,.5)}
-  .t-char.current{color:var(--gold);border-bottom:2px solid var(--gold);animation:targetPulse 1s ease-in-out infinite}
+  .t-char.current{color:var(--gold);border-bottom:2px solid var(--gold);text-shadow:0 0 12px rgba(212,175,55,.6);animation:targetPulse 1s ease-in-out infinite}
   .t-char.current.wrong{color:var(--red);border-bottom-color:var(--red);text-shadow:0 0 12px rgba(255,42,42,.8)}
   .t-char.space{color:rgba(212,175,55,.24);font-size:.7em;letter-spacing:0}
-  @keyframes targetPulse{50%{color:#ffe9a8;border-bottom-color:#ffe9a8}}
+  @keyframes targetPulse{50%{color:#ffe9a8;border-bottom-color:#ffe9a8;text-shadow:0 0 18px rgba(212,175,55,.95)}}
   .train-meta{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;
     font-size:clamp(8px,1.4vh,11px);letter-spacing:.09em;color:rgba(212,175,55,.62)}
   .train-meta b{color:var(--gold);font-weight:700}
@@ -243,6 +249,8 @@
   body.mode-train-output .display,body.mode-train-output .free-only{display:none!important}
   body.mode-train-input .output,body.mode-train-output .output{padding-top:clamp(4px,.8vh,8px)}
   body.map-hidden .board{flex:0 0 0;height:0;min-height:0;visibility:hidden;opacity:0;pointer-events:none;border-color:transparent;box-shadow:none;transition:none}
+  /* Frozen map: no animation/transition work while the cheatsheet is hidden. */
+  body.map-hidden #tree,body.map-hidden #tree *{animation:none!important;transition:none!important;will-change:auto!important}
   body.map-hidden .device{justify-content:center}
   @media (min-width:701px){ .qwerty{display:none!important} }
 
@@ -434,6 +442,24 @@
 
   <section class="board" id="board" aria-label="Схема дерева азбуки Морзе">
     <svg id="tree" viewBox="0 0 1000 470" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+      <defs>
+        <radialGradient id="glowGreen">
+          <stop offset="0%" stop-color="#00ff41" stop-opacity=".9"/>
+          <stop offset="36%" stop-color="#00ff41" stop-opacity=".5"/>
+          <stop offset="100%" stop-color="#00ff41" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="glowRed">
+          <stop offset="0%" stop-color="#ff2a2a" stop-opacity=".9"/>
+          <stop offset="36%" stop-color="#ff2a2a" stop-opacity=".5"/>
+          <stop offset="100%" stop-color="#ff2a2a" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="glowGold">
+          <stop offset="0%" stop-color="#d4af37" stop-opacity=".6"/>
+          <stop offset="40%" stop-color="#d4af37" stop-opacity=".26"/>
+          <stop offset="100%" stop-color="#d4af37" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <g id="glowsLayer"></g>
       <g id="tracesLayer"></g>
       <g id="nodesLayer"></g>
       <text class="board-label" id="labelLeft" x="14" y="20">DOT PATH / DASH PATH</text>
@@ -604,6 +630,7 @@
    * ------------------------------------------------------------------ */
   const SVGNS = "http://www.w3.org/2000/svg";
   const tracesLayer = document.getElementById("tracesLayer");
+  const glowsLayer = document.getElementById("glowsLayer");
   const nodesLayer = document.getElementById("nodesLayer");
   const board = document.getElementById("board");
   const modeButtons = [...document.querySelectorAll("[data-mode]")];
@@ -622,12 +649,9 @@
     const p = byId.get(n.parent);
     const pr = p.shape === "root" ? 16 : 18;
     const y1 = p.y + pr, y2 = n.y - 18, my = (y1 + y2) / 2;
-    const path = el("path", {
-      d: `M ${p.x} ${y1} L ${p.x} ${my} L ${n.x} ${my} L ${n.x} ${y2}`,
-      class: "trace",
-      "data-edge": n.id
-    });
-    tracesLayer.appendChild(path);
+    const d = `M ${p.x} ${y1} L ${p.x} ${my} L ${n.x} ${my} L ${n.x} ${y2}`;
+    glowsLayer.appendChild(el("path", {d, class: "trace-glow", "data-glow-edge": n.id}));
+    tracesLayer.appendChild(el("path", {d, class: "trace", "data-edge": n.id}));
   });
 
   NODES.forEach(n => {
@@ -638,8 +662,8 @@
       g.appendChild(el("circle", {cx: 0, cy: -31, r: 2.4, fill: "#d4af37"}));
     } else {
       const halo = n.shape === "dot"
-        ? el("circle", {class: "node-halo", r: 28})
-        : el("rect", {class: "node-halo", x: -28, y: -28, width: 56, height: 56, rx: 11});
+        ? el("circle", {class: "node-halo", r: 44})
+        : el("rect", {class: "node-halo", x: -44, y: -44, width: 88, height: 88, rx: 19});
       g.appendChild(halo);
       const shape = n.shape === "dot"
         ? el("circle", {class: "node-shape", r: 18})
@@ -658,8 +682,10 @@
   const svg = document.getElementById("tree");
   const nodeEls = new Map([...nodesLayer.children].map(g => [g.dataset.id, g]));
   const edgeEls = new Map([...tracesLayer.children].map(p => [p.dataset.edge, p]));
+  const glowEdgeEls = new Map([...glowsLayer.children].map(p => [p.dataset.glowEdge, p]));
   const allNodeEls = [...nodesLayer.children];
   const allEdgeEls = [...tracesLayer.children];
+  const allGlowEls = [...glowsLayer.children];
 
   /* Narrow screens use a tighter horizontal pitch so the LEDs stay readable. */
   let compact = false;
@@ -677,7 +703,9 @@
       const x1 = px(p.x), x2 = px(n.x);
       const y1 = p.y + (p.shape === "root" ? 16 : 18), y2 = n.y - 18;
       const my = (y1 + y2) / 2;
-      edgeEls.get(n.id).setAttribute("d", `M ${x1} ${y1} L ${x1} ${my} L ${x2} ${my} L ${x2} ${y2}`);
+      const d = `M ${x1} ${y1} L ${x1} ${my} L ${x2} ${my} L ${x2} ${y2}`;
+      edgeEls.get(n.id).setAttribute("d", d);
+      glowEdgeEls.get(n.id).setAttribute("d", d);
     });
   }
   applyLayout();
@@ -690,6 +718,7 @@
   function clearLit() {
     allNodeEls.forEach(g => g.classList.remove("dot-lit", "dash-lit", "error-lit"));
     allEdgeEls.forEach(p => p.classList.remove("dot-lit", "dash-lit", "error-lit"));
+    allGlowEls.forEach(p => p.classList.remove("dot-lit", "dash-lit", "error-lit"));
   }
   function lightPath(ids, codes) {
     clearLit();
@@ -700,7 +729,9 @@
       if (g) g.classList.add(cls);
       if (i > 0) {
         const edge = edgeEls.get(id);
+        const glow = glowEdgeEls.get(id);
         if (edge) edge.classList.add(cls);
+        if (glow) glow.classList.add(cls);
       }
     });
   }
@@ -708,6 +739,7 @@
     clearLit();
     allNodeEls.forEach(g => g.classList.add("error-lit"));
     allEdgeEls.forEach(p => p.classList.add("error-lit"));
+    allGlowEls.forEach(p => p.classList.add("error-lit"));
     board.classList.remove("error");
     void board.offsetWidth;
     board.classList.add("error");
@@ -716,6 +748,7 @@
       errorTimer = null;
       allNodeEls.forEach(g => g.classList.remove("error-lit"));
       allEdgeEls.forEach(p => p.classList.remove("error-lit"));
+      allGlowEls.forEach(p => p.classList.remove("error-lit"));
       board.classList.remove("error");
     }, 380);
   }
@@ -974,6 +1007,7 @@
   }
   function playWave() {
     clearWave();
+    if (document.body.classList.contains("map-hidden")) return;
     const order = [...NODES].sort((a, b) => a.y - b.y || a.x - b.x);
     order.forEach((n, i) => {
       waveTimers.push(setTimeout(() => {
