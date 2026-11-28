@@ -1,0 +1,1855 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#121212" />
+<meta name="description" content="Интерактивный тренажёр азбуки Морзе: ввод, приём на слух и экзамен." />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Morse Trainer" />
+<link rel="manifest" href="./manifest.json" />
+<link rel="icon" type="image/svg+xml" href="./icon.svg" />
+<link rel="apple-touch-icon" href="./icon-192.png" />
+<title>MORSE CODE — интерактивный тренажёр</title>
+<style>
+  :root{
+    --bg:#0b0c0b;
+    --board:#121414;
+    --board-2:#171918;
+    --gold:#d4af37;
+    --gold-dim:#c5b358;
+    --gold-soft:rgba(212,175,55,.55);
+    --gold-faint:rgba(212,175,55,.16);
+    --led-off:#2a2e2a;
+    --green:#00ff41;
+    --red:#ff2a2a;
+    --mono:"JetBrains Mono","Courier Prime","Consolas","Courier New",monospace;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;margin:0}
+  body{
+    background:
+      radial-gradient(ellipse at 50% -10%,rgba(212,175,55,.07),transparent 55%),
+      radial-gradient(ellipse at 50% 120%,rgba(0,255,65,.04),transparent 55%),
+      var(--bg);
+    color:var(--gold);
+    font-family:var(--mono);
+    display:flex;align-items:center;justify-content:center;
+    overflow:hidden;
+    overscroll-behavior:none;
+  }
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;opacity:.28;
+    background-image:linear-gradient(rgba(212,175,55,.035) 1px,transparent 1px),
+                     linear-gradient(90deg,rgba(212,175,55,.035) 1px,transparent 1px);
+    background-size:22px 22px;
+  }
+
+  .device{
+    position:relative;
+    width:min(100vw,980px);
+    height:min(100dvh,960px);
+    display:flex;flex-direction:column;
+    gap:clamp(5px,1.1vh,12px);
+    padding:clamp(8px,1.8vh,20px) clamp(8px,2.2vw,26px);
+    background:linear-gradient(160deg,var(--board-2),var(--board) 45%,#0e1010);
+    border:1px solid rgba(212,175,55,.28);
+    border-radius:clamp(10px,2vw,20px);
+    box-shadow:0 0 0 1px rgba(0,0,0,.8) inset,0 18px 60px rgba(0,0,0,.75),0 0 40px rgba(212,175,55,.05);
+    overflow:hidden;
+  }
+  .device::before,.device::after{
+    content:"";position:absolute;width:9px;height:9px;border-radius:50%;
+    background:radial-gradient(circle at 35% 35%,#4a4a42,#151612 70%);
+    box-shadow:0 0 0 1px rgba(212,175,55,.35);top:10px;
+  }
+  .device::before{left:10px}.device::after{right:10px}
+
+  /* ---------- header ---------- */
+  header{
+    flex:0 0 auto;display:flex;align-items:center;justify-content:center;gap:clamp(8px,2vw,18px);
+    padding:2px 0 6px;border-bottom:1px solid var(--gold-faint);
+    letter-spacing:.32em;font-size:clamp(11px,2.3vh,17px);font-weight:700;
+    text-shadow:0 0 12px rgba(212,175,55,.35);white-space:nowrap;
+  }
+  header .ant{width:clamp(16px,3vh,26px);height:clamp(16px,3vh,26px);color:var(--gold-dim);flex:0 0 auto}
+  header .sub{display:block;font-size:.5em;letter-spacing:.22em;opacity:.55;text-align:center;margin-top:2px}
+
+  /* ---------- board / svg ---------- */
+  .board{
+    position:relative;flex:1 1 auto;min-height:0;width:100%;
+    max-height:2000px;
+    transition:max-height .38s ease,opacity .28s ease,border-color .28s ease,box-shadow .28s ease;
+    border-radius:10px;
+    background:
+      radial-gradient(ellipse at 50% 0%,rgba(212,175,55,.05),transparent 60%),
+      repeating-linear-gradient(90deg,transparent 0 39px,rgba(212,175,55,.022) 39px 40px),
+      #101211;
+    box-shadow:inset 0 0 30px rgba(0,0,0,.65);
+    overflow:hidden;
+  }
+  .board.error{animation:boardError .38s ease-in-out}
+  @keyframes boardError{
+    0%,100%{box-shadow:inset 0 0 30px rgba(0,0,0,.65)}
+    35%{box-shadow:inset 0 0 60px rgba(255,42,42,.35)}
+  }
+  #tree{display:block;width:100%;height:100%}
+
+  .trace{fill:none;stroke:var(--gold-soft);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;opacity:.62;transition:stroke .18s,opacity .18s,filter .18s}
+  .trace.dot-lit{stroke:var(--green);opacity:1;filter:drop-shadow(0 0 6px rgba(0,255,65,.85))}
+  .trace.dash-lit{stroke:var(--red);opacity:1;filter:drop-shadow(0 0 6px rgba(255,42,42,.85))}
+  .trace.error-lit{stroke:var(--red);opacity:1;filter:drop-shadow(0 0 7px rgba(255,42,42,.9))}
+
+  .node-shape{fill:var(--led-off);stroke:var(--gold-dim);stroke-width:2;transition:fill .25s,stroke .25s,filter .25s}
+  .node .node-letter{fill:var(--gold);font-family:var(--mono);font-size:15px;font-weight:700;text-anchor:middle;dominant-baseline:central;pointer-events:none;transition:fill .25s,text-shadow .25s}
+  .node text.node-code{fill:rgba(212,175,55,.4);font-family:var(--mono);font-size:9px;text-anchor:middle;pointer-events:none;letter-spacing:.08em}
+
+  /* training hint — deliberately placed before the active-light rules so live input wins */
+  .node.hint-node .node-shape{stroke:var(--gold);stroke-dasharray:4 3;opacity:.85}
+  .node.hint-target .node-shape{stroke:#ffe08a;stroke-width:3;stroke-dasharray:none;filter:drop-shadow(0 0 7px rgba(212,175,55,.85));animation:hintPulse 1.15s ease-in-out infinite}
+  .trace.hint-path{stroke:rgba(212,175,55,.62);stroke-dasharray:6 5;opacity:.9;animation:hintFlow 1.4s linear infinite}
+  @keyframes hintPulse{50%{stroke:#fff2c4;filter:drop-shadow(0 0 14px rgba(212,175,55,1))}}
+  @keyframes hintFlow{to{stroke-dashoffset:-22}}
+
+  .node.dot-lit .node-shape{fill:var(--green);stroke:var(--green);filter:drop-shadow(0 0 9px rgba(0,255,65,.95)) drop-shadow(0 0 20px rgba(0,255,65,.45));animation:pulseG 1.1s ease-in-out infinite}
+  .node.dash-lit .node-shape{fill:var(--red);stroke:var(--red);filter:drop-shadow(0 0 9px rgba(255,42,42,.95)) drop-shadow(0 0 20px rgba(255,42,42,.45));animation:pulseR 1.1s ease-in-out infinite}
+  .node.dot-lit .node-letter{fill:#052b0e;text-shadow:0 0 4px rgba(255,255,255,.35)}
+  .node.dash-lit .node-letter{fill:#2b0505;text-shadow:0 0 4px rgba(255,255,255,.35)}
+  .node.error-lit .node-shape{fill:var(--red);stroke:var(--red);filter:drop-shadow(0 0 10px rgba(255,42,42,.95))}
+  .node.error-lit .node-letter{fill:#2b0505}
+  .node.wave-lit .node-shape{fill:var(--green);stroke:#c9ffd6;filter:drop-shadow(0 0 12px rgba(0,255,65,.95));animation:none}
+  .node.wave-lit .node-letter{fill:#052b0e}
+  @keyframes pulseG{50%{filter:drop-shadow(0 0 13px rgba(0,255,65,1)) drop-shadow(0 0 26px rgba(0,255,65,.55))}}
+  @keyframes pulseR{50%{filter:drop-shadow(0 0 13px rgba(255,42,42,1)) drop-shadow(0 0 26px rgba(255,42,42,.55))}}
+
+  .antenna-core{fill:#191b19;stroke:var(--gold);stroke-width:2.2}
+  .antenna-ray{stroke:var(--gold-dim);stroke-width:2;stroke-linecap:round;opacity:.85}
+  .board.error .antenna-core{fill:var(--red);stroke:var(--red);filter:drop-shadow(0 0 10px rgba(255,42,42,.9))}
+
+  .board-label{fill:rgba(212,175,55,.35);font-family:var(--mono);font-size:10px;letter-spacing:.25em}
+
+  /* ---------- key ---------- */
+  .key-zone{flex:0 0 auto;display:flex;align-items:center;justify-content:center;gap:clamp(10px,3vw,26px);padding:2px 0}
+  .key{
+    position:relative;width:clamp(96px,17vh,140px);height:clamp(52px,9vh,72px);
+    border:1px solid var(--gold-dim);border-radius:12px;cursor:pointer;
+    background:linear-gradient(180deg,#242722,#141613 55%,#0e0f0d);
+    box-shadow:0 5px 0 #0a0b09,0 7px 12px rgba(0,0,0,.7),inset 0 1px 0 rgba(212,175,55,.35);
+    display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3px;
+    color:var(--gold);font-family:var(--mono);font-weight:700;letter-spacing:.26em;font-size:clamp(12px,2vh,15px);
+    user-select:none;-webkit-user-select:none;touch-action:none;
+    transition:transform .06s,box-shadow .06s,background .16s;
+  }
+  .key::after{content:"";position:absolute;inset:5px;border:1px dashed rgba(212,175,55,.28);border-radius:8px;pointer-events:none}
+  .key small{font-size:.58em;letter-spacing:.16em;opacity:.5;font-weight:400}
+  .key.pressed{transform:translateY(4px);box-shadow:0 1px 0 #0a0b09,0 2px 5px rgba(0,0,0,.7),inset 0 0 22px rgba(212,175,55,.18);background:linear-gradient(180deg,#2c3028,#161815)}
+  .key.dot-active{border-color:var(--green);box-shadow:0 1px 0 #0a0b09,inset 0 0 26px rgba(0,255,65,.22),0 0 16px rgba(0,255,65,.22)}
+  .key.dash-active{border-color:var(--red);box-shadow:0 1px 0 #0a0b09,inset 0 0 26px rgba(255,42,42,.22),0 0 16px rgba(255,42,42,.22)}
+
+  .signal-led{
+    width:clamp(30px,5vh,40px);height:clamp(30px,5vh,40px);border-radius:50%;flex:0 0 auto;
+    background:radial-gradient(circle at 35% 30%,#3a3e38,var(--led-off) 70%);
+    border:2px solid var(--gold-dim);position:relative;
+    box-shadow:inset 0 0 8px rgba(0,0,0,.9);transition:background .1s,box-shadow .1s,border-color .1s;
+  }
+  .signal-led::after{content:"";position:absolute;inset:8px;border-radius:50%;background:rgba(255,255,255,.05)}
+  .signal-led.dot{background:radial-gradient(circle at 35% 30%,#baffcb,var(--green) 65%);border-color:var(--green);box-shadow:0 0 18px rgba(0,255,65,.8),inset 0 0 8px rgba(255,255,255,.4)}
+  .signal-led.dash{background:radial-gradient(circle at 35% 30%,#ffb3b3,var(--red) 65%);border-color:var(--red);box-shadow:0 0 18px rgba(255,42,42,.8),inset 0 0 8px rgba(255,255,255,.4)}
+  .hint{font-size:clamp(8px,1.5vh,11px);line-height:1.7;opacity:.5;letter-spacing:.06em}
+  .hint b{color:var(--gold-dim);font-weight:700}
+
+  /* ---------- output ---------- */
+  .output{
+    flex:0 0 auto;border-top:1px solid var(--gold-faint);padding-top:clamp(6px,1.2vh,12px);
+    display:flex;flex-direction:column;gap:clamp(5px,1vh,10px);
+  }
+  .display{
+    min-height:clamp(38px,7vh,62px);width:100%;overflow:hidden;
+    display:flex;align-items:center;flex-wrap:wrap;gap:0;
+    padding:6px clamp(10px,2vw,16px);
+    background:linear-gradient(180deg,#0c1210,#0a0e0c);
+    border:1px solid rgba(212,175,55,.22);border-radius:8px;
+    box-shadow:inset 0 0 22px rgba(0,0,0,.8);
+    color:#7dff9e;font-size:clamp(16px,3.2vh,27px);line-height:1.25;
+    text-shadow:0 0 10px rgba(0,255,65,.35);word-break:break-word;
+  }
+  .display .pending{color:rgba(212,175,55,.6);font-size:.72em;text-shadow:none;margin-left:.35em;white-space:nowrap}
+  .display .pending em{font-style:normal;color:rgba(212,175,55,.9)}
+  .cursor{display:inline-block;width:.6em;height:1.05em;background:#7dff9e;box-shadow:0 0 8px rgba(0,255,65,.6);margin-left:2px;vertical-align:-.15em;animation:blink 1s steps(1) infinite}
+  @keyframes blink{50%{opacity:0}}
+
+  .mini-row{display:flex;flex-wrap:wrap;gap:clamp(4px,1vw,9px);align-items:center;justify-content:center}
+  .mini{
+    appearance:none;border:1px solid rgba(212,175,55,.42);border-radius:6px;
+    background:linear-gradient(180deg,#1b1e1a,#111310);color:var(--gold-dim);
+    font-family:var(--mono);font-size:clamp(9px,1.6vh,11px);letter-spacing:.1em;
+    padding:clamp(5px,1vh,8px) clamp(8px,1.6vw,14px);cursor:pointer;
+    transition:background .12s,color .12s,box-shadow .12s,transform .06s;
+    user-select:none;-webkit-user-select:none;
+  }
+  .mini:hover{background:#24281f;color:var(--gold);box-shadow:0 0 10px rgba(212,175,55,.15)}
+  .mini:disabled{opacity:.38;cursor:not-allowed;box-shadow:none;background:#141613}
+  .mini:active{transform:translateY(1px)}
+  .mini.on{color:var(--green);border-color:rgba(0,255,65,.5)}
+  .mini.off{color:var(--red);border-color:rgba(255,42,42,.45)}
+  .mini-row .sep{width:1px;height:16px;background:var(--gold-faint);margin:0 2px}
+
+  /* ---------- mode switch + training ---------- */
+  .mode-bar{flex:0 0 auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px}
+  .toggle{display:inline-flex;border:1px solid rgba(212,175,55,.42);border-radius:7px;overflow:hidden;background:#111310}
+  .toggle-btn{
+    appearance:none;border:0;background:transparent;color:rgba(212,175,55,.55);cursor:pointer;
+    font-family:var(--mono);font-size:clamp(9px,1.5vh,11px);font-weight:700;letter-spacing:.16em;
+    padding:clamp(5px,1vh,8px) clamp(9px,1.8vw,15px);transition:background .15s,color .15s,box-shadow .15s;
+  }
+  .toggle-btn+ .toggle-btn{border-left:1px solid rgba(212,175,55,.25)}
+  .toggle-btn:hover{color:var(--gold)}
+  .toggle-btn.active{background:linear-gradient(180deg,#3a3418,#241f0e);color:#ffe8a3;box-shadow:inset 0 0 14px rgba(212,175,55,.22)}
+  .train-tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+  select.mini{appearance:none;cursor:pointer;padding-right:10px;max-width:min(46vw,190px)}
+
+  .training{flex:0 0 auto;display:flex;flex-direction:column;gap:clamp(4px,.9vh,8px)}
+  .target-display{
+    min-height:clamp(38px,7vh,62px);width:100%;
+    display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:clamp(2px,.8vw,7px);
+    padding:5px 10px;border:1px solid rgba(212,175,55,.22);border-radius:8px;
+    background:linear-gradient(180deg,#0d1210,#090c0b);box-shadow:inset 0 0 22px rgba(0,0,0,.8);
+    transition:box-shadow .2s,border-color .2s;
+  }
+  .target-display.wrong{border-color:var(--red);box-shadow:inset 0 0 24px rgba(255,42,42,.22),0 0 14px rgba(255,42,42,.2)}
+  .target-display.complete{border-color:rgba(0,255,65,.7);box-shadow:inset 0 0 24px rgba(0,255,65,.16),0 0 18px rgba(0,255,65,.2)}
+  .t-char{
+    font-size:clamp(17px,3.4vh,30px);font-weight:700;line-height:1.2;min-width:.62em;text-align:center;
+    color:rgba(212,175,55,.28);padding:0 .04em;transition:color .2s,text-shadow .2s;
+  }
+  .t-char.done{color:var(--green);text-shadow:0 0 10px rgba(0,255,65,.5)}
+  .t-char.current{color:var(--gold);border-bottom:2px solid var(--gold);text-shadow:0 0 12px rgba(212,175,55,.6);animation:targetPulse 1s ease-in-out infinite}
+  .t-char.current.wrong{color:var(--red);border-bottom-color:var(--red);text-shadow:0 0 12px rgba(255,42,42,.8)}
+  .t-char.space{color:rgba(212,175,55,.24);font-size:.7em;letter-spacing:0}
+  @keyframes targetPulse{50%{color:#ffe9a8;border-bottom-color:#ffe9a8;text-shadow:0 0 18px rgba(212,175,55,.95)}}
+  .train-meta{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;
+    font-size:clamp(8px,1.4vh,11px);letter-spacing:.09em;color:rgba(212,175,55,.62)}
+  .train-meta b{color:var(--gold);font-weight:700}
+  .train-meta .fire{color:#ffb347}
+  .progress-track{height:4px;border-radius:3px;background:rgba(212,175,55,.13);overflow:hidden}
+  .progress-fill{height:100%;width:10%;background:linear-gradient(90deg,#8a7322,var(--gold));box-shadow:0 0 8px rgba(212,175,55,.55);transition:width .3s}
+  body.mode-train-input .display,body.mode-train-input .free-only{display:none!important}
+  body.mode-train-output .display,body.mode-train-output .free-only{display:none!important}
+  body.mode-train-input .output,body.mode-train-output .output{padding-top:clamp(4px,.8vh,8px)}
+  body.map-hidden .board{max-height:0;opacity:0;pointer-events:none;border-color:transparent;box-shadow:none}
+  body.map-hidden .device{justify-content:center}
+  @media (min-width:701px){ .qwerty{display:none!important} }
+
+  /* ---------- training output: answer block ---------- */
+  .answer-zone{flex:0 0 auto;display:flex;flex-direction:column;gap:clamp(4px,.8vh,8px)}
+  .answer-row{display:flex;align-items:center;gap:clamp(4px,1vw,8px);flex-wrap:wrap}
+  .answer-input{
+    flex:1 1 180px;min-width:0;appearance:none;
+    border:1px solid rgba(212,175,55,.42);border-radius:7px;
+    background:linear-gradient(180deg,#0d1210,#090c0b);box-shadow:inset 0 0 20px rgba(0,0,0,.8);
+    color:var(--green);font-family:var(--mono);font-weight:700;letter-spacing:.18em;
+    font-size:clamp(15px,2.8vh,24px);padding:clamp(6px,1vh,10px) clamp(9px,1.6vw,14px);
+    text-transform:uppercase;outline:none;transition:border-color .2s,box-shadow .2s;
+  }
+  .answer-input::placeholder{color:rgba(212,175,55,.28);letter-spacing:.12em;font-weight:400}
+  .answer-input:focus{border-color:var(--gold);box-shadow:inset 0 0 20px rgba(0,0,0,.8),0 0 12px rgba(212,175,55,.18)}
+  .answer-zone.correct .answer-input{border-color:var(--green);box-shadow:0 0 18px rgba(0,255,65,.35),inset 0 0 22px rgba(0,255,65,.12)}
+  .answer-zone.wrong .answer-input{border-color:var(--red);box-shadow:0 0 18px rgba(255,42,42,.35),inset 0 0 22px rgba(255,42,42,.12)}
+  .answer-echo{min-height:1.2em;font-size:clamp(10px,1.7vh,14px);letter-spacing:.16em;color:rgba(212,175,55,.55);word-break:break-all;text-align:center}
+  .answer-echo .bad{color:var(--red);text-shadow:0 0 8px rgba(255,42,42,.6)}
+  .answer-echo .good{color:var(--green)}
+  .answer-echo .reveal{color:var(--green);text-shadow:0 0 12px rgba(0,255,65,.65)}
+  .qwerty{display:flex;flex-direction:column;gap:3px;align-items:center}
+  .qwerty-row{display:flex;gap:clamp(2px,.5vw,5px);justify-content:center;width:100%}
+  .qkey{
+    flex:1 1 0;min-width:0;max-width:48px;appearance:none;cursor:pointer;
+    border:1px solid rgba(212,175,55,.26);border-radius:4px;background:linear-gradient(180deg,#1a1d19,#101210);
+    color:var(--gold-dim);font-family:var(--mono);font-size:clamp(9px,1.5vh,12px);
+    padding:clamp(3px,.7vh,6px) 0;transition:background .1s,color .1s,border-color .1s;
+    user-select:none;-webkit-user-select:none;touch-action:manipulation;
+  }
+  .qkey:active,.qkey.hit{background:#2a2e21;color:#ffe8a3;border-color:var(--gold)}
+  .qkey.wide{max-width:96px;flex:2 1 0}
+  .status-line{font-size:clamp(8px,1.4vh,11px);letter-spacing:.12em;color:rgba(212,175,55,.55);text-align:center;min-height:1.2em}
+  .status-line.playing{color:var(--gold);text-shadow:0 0 10px rgba(212,175,55,.5)}
+  .speed-toggle .toggle-btn.active{background:linear-gradient(180deg,#3a3418,#241f0e);color:#ffe8a3}
+  .mini-label{font-size:clamp(8px,1.4vh,10px);letter-spacing:.14em;color:rgba(212,175,55,.55)}
+
+  /* ---------- exam ---------- */
+  .toggle-btn.accent{color:#ffcf70;border-color:rgba(255,180,60,.45)}
+  .toggle-btn.accent.active{background:linear-gradient(180deg,#4a2e12,#2a1808);color:#ffe0a0;box-shadow:inset 0 0 16px rgba(255,150,40,.25)}
+  body.mode-exam #mapToggle{display:none!important}
+  body.mode-exam .display,body.mode-exam .free-only{display:none!important}
+  body.mode-exam .output{padding-top:clamp(4px,.8vh,8px)}
+  .toggle-btn:disabled{opacity:.4;cursor:not-allowed}
+  .exam{
+    flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:clamp(5px,1vh,10px);
+    border-top:1px solid var(--gold-faint);padding-top:clamp(5px,1vh,10px);
+  }
+  .exam-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;
+    font-size:clamp(9px,1.6vh,12px);letter-spacing:.12em;color:rgba(212,175,55,.7)}
+  .exam-head b{color:#ffe0a0}
+  .exam-screen{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;gap:clamp(6px,1.4vh,14px);text-align:center;overflow:auto}
+  .exam-title{font-size:clamp(16px,3vh,26px);font-weight:700;letter-spacing:.22em;color:#ffe0a0;
+    text-shadow:0 0 16px rgba(212,175,55,.4)}
+  .exam-rule{font-size:clamp(10px,1.8vh,14px);color:rgba(212,175,55,.72);letter-spacing:.08em;line-height:1.7}
+  .exam-big{
+    appearance:none;cursor:pointer;border:1px solid var(--gold);border-radius:9px;
+    background:linear-gradient(180deg,#3a3218,#1e1a0d);color:#ffe8a3;
+    font-family:var(--mono);font-weight:700;font-size:clamp(12px,2.2vh,17px);letter-spacing:.2em;
+    padding:clamp(10px,2vh,16px) clamp(20px,5vw,44px);
+    box-shadow:0 0 20px rgba(212,175,55,.18),inset 0 0 18px rgba(212,175,55,.12);
+    transition:transform .08s,box-shadow .15s;
+  }
+  .exam-big:hover{box-shadow:0 0 28px rgba(212,175,55,.35),inset 0 0 20px rgba(212,175,55,.2)}
+  .exam-big:active{transform:translateY(2px)}
+  .exam-block-label{font-size:clamp(9px,1.5vh,12px);letter-spacing:.18em;color:var(--gold-dim)}
+  .exam-target{font-size:clamp(24px,5vh,44px);font-weight:700;letter-spacing:.22em;line-height:1.25;
+    display:flex;flex-wrap:wrap;gap:.15em;justify-content:center}
+  .exam-target .done{color:var(--green);text-shadow:0 0 10px rgba(0,255,65,.4)}
+  .exam-target .current{color:var(--gold);border-bottom:2px solid var(--gold);animation:targetPulse 1s ease-in-out infinite}
+  .exam-target .wrong{color:var(--red);text-decoration:line-through;text-shadow:0 0 8px rgba(255,42,42,.5)}
+  .exam-target .pending{color:rgba(212,175,55,.3)}
+  .exam-feedback{min-height:1.4em;font-size:clamp(10px,1.8vh,14px);letter-spacing:.1em;color:var(--gold-dim)}
+  .exam-feedback.good{color:var(--green);text-shadow:0 0 10px rgba(0,255,65,.5)}
+  .exam-feedback.bad{color:var(--red);text-shadow:0 0 10px rgba(255,42,42,.5)}
+  .exam-answer-wrap{width:100%;display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+  .exam-answer-wrap .answer-input{flex:1 1 220px}
+  .exam-sub{font-size:clamp(9px,1.5vh,12px);color:rgba(212,175,55,.6);letter-spacing:.1em}
+  .exam-score-big{font-size:clamp(30px,7vh,64px);font-weight:700;letter-spacing:.08em;color:var(--gold);
+    text-shadow:0 0 24px rgba(212,175,55,.45)}
+  .exam-rank{font-size:clamp(12px,2.4vh,19px);font-weight:700;letter-spacing:.18em}
+  .exam-rank.gold{color:#ffd45e;text-shadow:0 0 16px rgba(255,212,94,.5)}
+  .exam-rank.green{color:var(--green)}
+  .exam-rank.yellow{color:#e8d24a}
+  .exam-rank.red{color:var(--red)}
+  .exam-stats{display:flex;flex-wrap:wrap;gap:6px 20px;justify-content:center;
+    font-size:clamp(9px,1.6vh,12px);color:rgba(212,175,55,.7);letter-spacing:.08em}
+  .exam-review{width:100%;max-height:min(34vh,260px);overflow:auto;text-align:left;
+    border:1px solid var(--gold-faint);border-radius:8px;background:rgba(0,0,0,.35);padding:6px 9px}
+  .exam-row{padding:3px 0;border-bottom:1px solid rgba(212,175,55,.08);font-size:clamp(9px,1.5vh,12px);
+    line-height:1.5;color:rgba(212,175,55,.75)}
+  .exam-row:last-child{border-bottom:0}
+  .exam-row .mark{display:inline-block;width:1.4em;color:var(--green)}
+  .exam-row.miss .mark{color:var(--red)}
+  .exam-row .code{color:rgba(212,175,55,.45);font-size:.9em}
+  .exam-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+
+  /* ---------- letter pool editor ---------- */
+  .modal-backdrop{
+    position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;
+    background:rgba(0,0,0,.78);padding:16px;backdrop-filter:blur(3px);
+  }
+  .modal{
+    width:min(100%,440px);max-height:90dvh;overflow:auto;
+    background:linear-gradient(160deg,#171a17,#0e100f);
+    border:1px solid rgba(212,175,55,.5);border-radius:12px;
+    box-shadow:0 20px 70px rgba(0,0,0,.85),inset 0 0 30px rgba(0,0,0,.55);
+    padding:clamp(12px,2.2vh,20px);
+  }
+  .modal-head{display:flex;align-items:center;justify-content:space-between;gap:10px;
+    font-size:clamp(11px,2vh,14px);font-weight:700;letter-spacing:.22em;color:#ffe8a3;
+    border-bottom:1px solid var(--gold-faint);padding-bottom:8px}
+  .modal-x{appearance:none;border:1px solid rgba(212,175,55,.35);background:transparent;color:var(--gold-dim);
+    border-radius:5px;cursor:pointer;font-family:var(--mono);font-size:14px;line-height:1;padding:3px 7px}
+  .modal-x:hover{color:var(--gold);border-color:var(--gold)}
+  .modal-sub{font-size:clamp(9px,1.5vh,11px);letter-spacing:.08em;opacity:.6;margin:8px 0 12px}
+  .letter-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:clamp(4px,1vw,7px)}
+  .lbtn{
+    appearance:none;cursor:pointer;border:1px solid rgba(212,175,55,.2);border-radius:5px;
+    background:linear-gradient(180deg,#1d201c,#111310);color:rgba(212,175,55,.32);
+    font-family:var(--mono);font-weight:700;font-size:clamp(12px,2vh,16px);
+    padding:clamp(6px,1.2vh,10px) 0;transition:background .12s,color .12s,border-color .12s,box-shadow .12s;
+  }
+  .lbtn:hover{border-color:var(--gold);color:var(--gold)}
+  .lbtn.active{color:var(--green);border-color:rgba(0,255,65,.65);background:linear-gradient(180deg,#14301b,#0c1a10);
+    box-shadow:inset 0 0 12px rgba(0,255,65,.12),0 0 8px rgba(0,255,65,.12)}
+  .modal-actions{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:14px;
+    padding-top:12px;border-top:1px solid var(--gold-faint)}
+  .modal-hint{min-height:1.2em;text-align:center;font-size:clamp(9px,1.5vh,11px);
+    letter-spacing:.08em;color:rgba(212,175,55,.6);margin-top:8px}
+  .modal-hint.bad{color:var(--red);text-shadow:0 0 8px rgba(255,42,42,.5)}
+  [hidden]{display:none!important}
+
+  @media (max-height:560px){
+    header{padding-bottom:2px}
+    .hint{display:none}
+    .display{min-height:34px;font-size:16px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{animation:none!important;transition:none!important}
+  }
+</style>
+</head>
+<body>
+<main class="device">
+  <header>
+    <span>MORSE</span>
+    <svg class="ant" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M12 20V9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      <path d="M6 20h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="12" cy="6" r="2.2" fill="currentColor"/>
+      <path d="M7.5 9.5A6 6 0 0 1 12 3M16.5 9.5A6 6 0 0 0 12 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" opacity=".65"/>
+    </svg>
+    <span>CODE</span>
+  </header>
+
+  <div class="mode-bar">
+    <div class="toggle" role="group" aria-label="Режим работы">
+      <button id="modeFree" class="toggle-btn active" data-mode="free" type="button">FREE PLAY</button>
+      <button id="modeTrain" class="toggle-btn" data-mode="train-input" type="button">TRAINING INPUT</button>
+      <button id="modeOutput" class="toggle-btn" data-mode="train-output" type="button">TRAINING OUTPUT</button>
+      <button id="modeExam" class="toggle-btn accent" data-mode="exam" type="button">EXAM</button>
+    </div>
+    <div class="train-tools" id="inputTools" hidden>
+      <select id="level" class="mini" aria-label="Уровень тренировки">
+        <option value="0">LVL 1 · BASIC</option>
+        <option value="1">LVL 2 · A–Z</option>
+        <option value="2">LVL 3 · RADIO</option>
+        <option value="3">LVL 4 · PHRASES</option>
+      </select>
+      <button id="lettersInputBtn" class="mini letters-btn" type="button" hidden>LETTERS (26)</button>
+      <button id="hintToggle" class="mini on" type="button">HINT: ON</button>
+      <button id="skip" class="mini" type="button">SKIP ⏭</button>
+    </div>
+    <div class="train-tools" id="outputTools" hidden>
+      <select id="outLevel" class="mini" aria-label="Уровень приёма">
+        <option value="0">LVL 1 · BASIC</option>
+        <option value="1">LVL 2 · A–Z</option>
+        <option value="2">LVL 3 · RADIO</option>
+        <option value="3">LVL 4 · PHRASES</option>
+      </select>
+      <button id="lettersOutputBtn" class="mini letters-btn" type="button" hidden>LETTERS (26)</button>
+      <button id="ledSync" class="mini on" type="button">LED SYNC: ON</button>
+    </div>
+    <button id="mapToggle" class="mini" type="button" aria-pressed="false">◉ HIDE MAP</button>
+  </div>
+
+  <section class="board" id="board" aria-label="Схема дерева азбуки Морзе">
+    <svg id="tree" viewBox="0 0 1000 470" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+      <defs>
+        <filter id="softGlow" x="-60%" y="-60%" width="220%" height="220%">
+          <feGaussianBlur stdDeviation="3" result="b"/>
+          <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+      </defs>
+      <g id="tracesLayer"></g>
+      <g id="nodesLayer"></g>
+      <text class="board-label" id="labelLeft" x="14" y="20">DOT PATH / DASH PATH</text>
+      <text class="board-label" id="labelRight" x="986" y="20" text-anchor="end">PCB — MK II</text>
+    </svg>
+  </section>
+
+  <section class="key-zone" id="keyZone">
+    <div class="signal-led" id="led" aria-hidden="true"></div>
+    <button id="key" class="key" type="button" aria-label="Ключ Морзе: удерживайте для точки или тире">
+      <span>KEY</span><small>PRESS &amp; HOLD</small>
+    </button>
+    <div class="hint">
+      <div><b>короткое</b> (&lt;<span id="hintDotMs">200</span> мс) → <span style="color:var(--green)">точка •</span></div>
+      <div><b>долгое</b> (≥<span id="hintDashMs">200</span> мс) → <span style="color:var(--red)">тире —</span></div>
+      <div>Space / Enter — тоже ключ</div>
+    </div>
+  </section>
+
+  <section class="answer-zone" id="answerZone" hidden>
+    <div class="status-line" id="outStatus">MESSAGE READY · PRESS REPLAY</div>
+    <div class="answer-row">
+      <input id="answerInput" class="answer-input" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="TYPE ANSWER" aria-label="Ответ" />
+      <button class="mini" id="answerReplay" type="button">REPLAY ▶</button>
+      <button class="mini" id="answerCheck" type="button">CHECK</button>
+      <button class="mini" id="answerSkip" type="button">SKIP ⏭</button>
+    </div>
+    <div class="answer-echo" id="answerEcho"></div>
+    <div class="qwerty" id="qwerty"></div>
+  </section>
+
+  <section class="exam" id="examPanel" hidden>
+    <div class="exam-head">
+      <span id="examProgress">QUESTION 1 / 12</span>
+      <span id="examScore">SCORE: ----</span>
+      <button class="mini" id="examAbort" type="button">ABORT EXAM</button>
+    </div>
+
+    <div class="exam-screen" id="examStart">
+      <div class="exam-title">EXAM MODE</div>
+      <div class="exam-rule">12 заданий • Карта отключена • Максимум 100 баллов<br />Передача по памяти и приём на слух, без подсказок</div>
+      <div class="exam-rule">SPEED: <b id="examSpeedLabel">NORMAL</b> — установите переключателем SPEED ниже</div>
+      <button class="exam-big" id="examStartBtn" type="button">START EXAM</button>
+    </div>
+
+    <div class="exam-screen" id="examQuestion" hidden>
+      <div class="exam-block-label" id="examBlockLabel"></div>
+      <div class="exam-target" id="examTarget"></div>
+      <div class="exam-sub" id="examSub"></div>
+      <div class="exam-feedback" id="examFeedback"></div>
+      <div class="exam-answer-wrap" id="examAnswerWrap" hidden>
+        <input id="examInput" class="answer-input" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="TYPE ANSWER" aria-label="Ответ на экзамене" />
+        <button class="mini" id="examReplay" type="button">REPLAY (1)</button>
+        <button class="mini on" id="examSubmit" type="button">SUBMIT ANSWER</button>
+      </div>
+    </div>
+
+    <div class="exam-screen" id="examSummary" hidden>
+      <div class="exam-title">EXAM COMPLETE</div>
+      <div class="exam-score-big" id="examScoreFinal">SCORE: 0 / 100</div>
+      <div class="exam-rank" id="examRank"></div>
+      <div class="exam-stats" id="examStats"></div>
+      <div class="exam-review" id="examReview"></div>
+      <div class="exam-actions">
+        <button class="mini on" id="examRetry" type="button">RETRY EXAM</button>
+        <button class="mini" id="examBack" type="button">BACK TO TRAINING</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="training" id="trainingPanel" hidden>
+    <div class="target-display" id="targetDisplay" aria-live="polite"></div>
+    <div class="train-meta">
+      <span id="levelLabel">LEVEL 1 · BASIC LETTERS · (1/10)</span>
+      <span>STREAK <b class="fire">🔥</b> <b id="streak">0</b></span>
+      <span>SCORE <b id="score">0</b></span>
+    </div>
+    <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+  </section>
+
+  <section class="output" id="outputSection">
+    <div class="display" id="display" aria-live="polite">
+      <span id="outText"></span><span class="pending" id="pending"></span><span class="cursor" aria-hidden="true"></span>
+    </div>
+    <div class="mini-row">
+      <button class="mini free-only" id="backspace" type="button">⌫ BACKSPACE</button>
+      <button class="mini free-only" id="clear" type="button">CLEAR</button>
+      <button class="mini free-only" id="copy" type="button">COPY</button>
+      <span class="sep free-only"></span>
+      <button class="mini" id="mute" type="button">SOUND: ON</button>
+      <span class="mini-label">SPEED</span>
+      <div class="toggle speed-toggle" role="group" aria-label="Скорость передачи">
+        <button class="toggle-btn" data-speed="0" type="button">SLOW</button>
+        <button class="toggle-btn active" data-speed="1" type="button">NORMAL</button>
+        <button class="toggle-btn" data-speed="2" type="button">FAST</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="modal-backdrop" id="lettersModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-label="Выбор букв уровня 2">
+    <div class="modal-head"><span>LETTER POOL · A–Z</span><button class="modal-x" id="lettersClose" type="button" aria-label="Закрыть">✕</button></div>
+    <div class="modal-sub">Уровень 2 · выберите буквы для генератора (общий список для обоих режимов)</div>
+    <div class="letter-grid" id="letterGrid"></div>
+    <div class="modal-actions">
+      <button class="mini" id="lettersAll" type="button">ALL</button>
+      <button class="mini" id="lettersNone" type="button">NONE</button>
+      <button class="mini" id="lettersVowels" type="button">VOWELS</button>
+      <button class="mini" id="lettersCons" type="button">CONSONANTS</button>
+      <button class="mini on" id="lettersDone" type="button">DONE</button>
+    </div>
+    <div class="modal-hint" id="lettersHint"></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  /* ------------------------------------------------------------------ *
+   *  Morse binary tree. Shape of a node encodes the signal leading to it:
+   *  circle = dot, rounded rectangle = dash. Root is the antenna.
+   *  Tidy layout: root top-centre, E (dot) branch right, T (dash) branch left.
+   * ------------------------------------------------------------------ */
+  const NODES = [
+    {id:"root", code:"",   letter:"",  x:500, y:38,  shape:"root", parent:null, via:null},
+
+    /* depth 1 */
+    {id:"E", code:".",    letter:"E", x:768, y:130, shape:"dot",  parent:"root", via:"."},
+    {id:"T", code:"-",    letter:"T", x:232, y:130, shape:"dash", parent:"root", via:"-"},
+
+    /* right branch — dot subtree */
+    {id:"I", code:"..",   letter:"I", x:853, y:215, shape:"dot",  parent:"E", via:"."},
+    {id:"A", code:".-",   letter:"A", x:683, y:215, shape:"dash", parent:"E", via:"-"},
+    {id:"S", code:"...",  letter:"S", x:904, y:300, shape:"dot",  parent:"I", via:"."},
+    {id:"U", code:"..-",  letter:"U", x:802, y:300, shape:"dash", parent:"I", via:"-"},
+    {id:"H", code:"....", letter:"H", x:938, y:385, shape:"dot",  parent:"S", via:"."},
+    {id:"V", code:"...-", letter:"V", x:870, y:385, shape:"dash", parent:"S", via:"-"},
+    {id:"F", code:"..-.", letter:"F", x:802, y:385, shape:"dot",  parent:"U", via:"."},
+    {id:"R", code:".-.",  letter:"R", x:734, y:300, shape:"dot",  parent:"A", via:"."},
+    {id:"W", code:".--",  letter:"W", x:632, y:300, shape:"dash", parent:"A", via:"-"},
+    {id:"L", code:".-..", letter:"L", x:734, y:385, shape:"dot",  parent:"R", via:"."},
+    {id:"P", code:".--.", letter:"P", x:666, y:385, shape:"dot",  parent:"W", via:"."},
+    {id:"J", code:".---", letter:"J", x:598, y:385, shape:"dash", parent:"W", via:"-"},
+
+    /* left branch — dash subtree */
+    {id:"M", code:"--",   letter:"M", x:105, y:215, shape:"dash", parent:"T", via:"-"},
+    {id:"N", code:"-.",   letter:"N", x:360, y:215, shape:"dot",  parent:"T", via:"."},
+    {id:"O", code:"---",  letter:"O", x:54,  y:300, shape:"dash", parent:"M", via:"-"},
+    {id:"G", code:"--.",  letter:"G", x:156, y:300, shape:"dot",  parent:"M", via:"."},
+    {id:"Q", code:"--.-", letter:"Q", x:122, y:385, shape:"dash", parent:"G", via:"-"},
+    {id:"Z", code:"--..", letter:"Z", x:190, y:385, shape:"dot",  parent:"G", via:"."},
+    {id:"K", code:"-.-",  letter:"K", x:292, y:300, shape:"dash", parent:"N", via:"-"},
+    {id:"D", code:"-..",  letter:"D", x:428, y:300, shape:"dot",  parent:"N", via:"."},
+    {id:"Y", code:"-.--", letter:"Y", x:258, y:385, shape:"dash", parent:"K", via:"-"},
+    {id:"C", code:"-.-.", letter:"C", x:326, y:385, shape:"dot",  parent:"K", via:"."},
+    {id:"X", code:"-..-", letter:"X", x:394, y:385, shape:"dash", parent:"D", via:"-"},
+    {id:"B", code:"-...", letter:"B", x:462, y:385, shape:"dot",  parent:"D", via:"."}
+  ];
+
+  const byId = new Map(NODES.map(n => [n.id, n]));
+  const childOf = (parentId, signal) =>
+    NODES.find(n => n.parent === parentId && n.via === signal) || null;
+
+  /* ------------------------------------------------------------------ *
+   *  Render schematic
+   * ------------------------------------------------------------------ */
+  const SVGNS = "http://www.w3.org/2000/svg";
+  const tracesLayer = document.getElementById("tracesLayer");
+  const nodesLayer = document.getElementById("nodesLayer");
+  const board = document.getElementById("board");
+  const el = (tag, attrs) => {
+    const e = document.createElementNS(SVGNS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    return e;
+  };
+
+  NODES.filter(n => n.parent).forEach(n => {
+    const p = byId.get(n.parent);
+    const pr = p.shape === "root" ? 16 : 18;
+    const y1 = p.y + pr, y2 = n.y - 18, my = (y1 + y2) / 2;
+    const path = el("path", {
+      d: `M ${p.x} ${y1} L ${p.x} ${my} L ${n.x} ${my} L ${n.x} ${y2}`,
+      class: "trace",
+      "data-edge": n.id
+    });
+    tracesLayer.appendChild(path);
+  });
+
+  NODES.forEach(n => {
+    const g = el("g", {class: "node", "data-id": n.id, transform: `translate(${n.x} ${n.y})`});
+    if (n.shape === "root") {
+      g.appendChild(el("circle", {class: "antenna-core", r: 16}));
+      g.appendChild(el("path", {class: "antenna-ray", d: "M0 -16 L0 -27 M-7 -24 L0 -31 M7 -24 L0 -31"}));
+      g.appendChild(el("circle", {cx: 0, cy: -31, r: 2.4, fill: "#d4af37"}));
+    } else {
+      const shape = n.shape === "dot"
+        ? el("circle", {class: "node-shape", r: 18})
+        : el("rect", {class: "node-shape", x: -18, y: -18, width: 36, height: 36, rx: 6});
+      g.appendChild(shape);
+      const t = el("text", {class: "node-letter", x: 0, y: 1});
+      t.textContent = n.letter;
+      g.appendChild(t);
+      const c = el("text", {class: "node-code", x: 0, y: 31});
+      c.textContent = n.code;
+      g.appendChild(c);
+    }
+    nodesLayer.appendChild(g);
+  });
+
+  const svg = document.getElementById("tree");
+  const nodeEls = new Map([...nodesLayer.children].map(g => [g.dataset.id, g]));
+  const edgeEls = new Map([...tracesLayer.children].map(p => [p.dataset.edge, p]));
+  const allNodeEls = [...nodesLayer.children];
+  const allEdgeEls = [...tracesLayer.children];
+
+  /* Narrow screens use a tighter horizontal pitch so the LEDs stay readable. */
+  let compact = false;
+  const px = x => compact ? 500 + (x - 500) * 0.62 : x;
+  function applyLayout() {
+    compact = window.innerWidth < 640;
+    svg.setAttribute("viewBox", compact ? "190 0 620 440" : "0 0 1000 470");
+    document.getElementById("labelLeft").setAttribute("x", compact ? "205" : "14");
+    document.getElementById("labelRight").setAttribute("x", compact ? "795" : "986");
+    NODES.forEach(n => nodeEls.get(n.id).setAttribute("transform", `translate(${px(n.x)} ${n.y})`));
+    NODES.filter(n => n.parent).forEach(n => {
+      const p = byId.get(n.parent);
+      const x1 = px(p.x), x2 = px(n.x);
+      const y1 = p.y + (p.shape === "root" ? 16 : 18), y2 = n.y - 18;
+      const my = (y1 + y2) / 2;
+      edgeEls.get(n.id).setAttribute("d", `M ${x1} ${y1} L ${x1} ${my} L ${x2} ${my} L ${x2} ${y2}`);
+    });
+  }
+  applyLayout();
+  let resizeRaf = 0;
+  window.addEventListener("resize", () => {
+    cancelAnimationFrame(resizeRaf);
+    resizeRaf = requestAnimationFrame(applyLayout);
+  });
+
+  function clearLit() {
+    allNodeEls.forEach(g => g.classList.remove("dot-lit", "dash-lit", "error-lit"));
+    allEdgeEls.forEach(p => p.classList.remove("dot-lit", "dash-lit", "error-lit"));
+  }
+  function lightPath(ids, codes) {
+    clearLit();
+    ids.forEach((id, i) => {
+      const g = nodeEls.get(id);
+      const signal = codes[i];                // signal that led into this node
+      const cls = signal === "." ? "dot-lit" : "dash-lit";
+      if (g) g.classList.add(cls);
+      if (i > 0) {
+        const edge = edgeEls.get(id);
+        if (edge) edge.classList.add(cls);
+      }
+    });
+  }
+  function flashError() {
+    clearLit();
+    allNodeEls.forEach(g => g.classList.add("error-lit"));
+    allEdgeEls.forEach(p => p.classList.add("error-lit"));
+    board.classList.remove("error");
+    void board.offsetWidth;
+    board.classList.add("error");
+    setTimeout(() => {
+      allNodeEls.forEach(g => g.classList.remove("error-lit"));
+      allEdgeEls.forEach(p => p.classList.remove("error-lit"));
+      board.classList.remove("error");
+    }, 380);
+  }
+
+  /* ------------------------------------------------------------------ *
+   *  Audio — continuous sine tone while the key is held
+   * ------------------------------------------------------------------ */
+  let audioCtx = null, osc = null, gain = null, muted = false;
+  function audioReady() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return false;
+      audioCtx = new AC();
+    }
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    return true;
+  }
+  function startTone() {
+    if (muted || !audioReady()) return;
+    stopTone();
+    const t = audioCtx.currentTime;
+    osc = audioCtx.createOscillator();
+    gain = audioCtx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(660, t);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.18, t + 0.012);
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start(t);
+  }
+  function stopTone() {
+    if (!osc) return;
+    const t = audioCtx.currentTime;
+    try {
+      gain.gain.cancelScheduledValues(t);
+      gain.gain.setTargetAtTime(0.0001, t, 0.012);
+      osc.stop(t + 0.07);
+    } catch (_) {}
+    osc = null; gain = null;
+  }
+
+  /* Short feedback tones for the training game loop. */
+  function tone(freq, delay, dur, vol, type) {
+    if (muted || !audioReady()) return;
+    const t = audioCtx.currentTime + delay;
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type || "sine";
+    o.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(audioCtx.destination);
+    o.start(t);
+    o.stop(t + dur + 0.03);
+  }
+  const playCorrect = () => { tone(800, 0, 0.09, 0.13); tone(1000, 0.1, 0.13, 0.13); };
+  const playWrong   = () => tone(200, 0, 0.24, 0.2, "triangle");
+  const playSuccess = () => [660, 880, 1100].forEach((f, i) => tone(f, i * 0.09, 0.16, 0.12));
+
+  /* ------------------------------------------------------------------ *
+   *  Timing presets
+   * ------------------------------------------------------------------ */
+  /* PARIS unit: dot = 1u, dash = 3u, intra-letter gap = 1u,
+     letter timeout = 4u, word timeout per preset. Manual input uses
+     2u as the dot/dash decision threshold. */
+  const SPEEDS = [
+    {label:"SLOW",   unit:160, letter:640, word:1400},
+    {label:"NORMAL", unit:100, letter:400, word:900},
+    {label:"FAST",   unit:65,  letter:260, word:600}
+  ];
+  let speedIndex = 1;
+  const cfg = () => {
+    const s = SPEEDS[speedIndex];
+    return Object.assign({}, s, {threshold: 2 * s.unit, intra: s.unit});
+  };
+
+  /* ------------------------------------------------------------------ *
+   *  State
+   * ------------------------------------------------------------------ */
+  let codeBuffer = "";          // current sequence, e.g. ".-."
+  let pathIds = [];             // ids from root to current node
+  let outputText = "";
+  let letterTimer = null, wordTimer = null, holdTimer = null;
+  const sources = new Set();    // pointer / keyboard, avoids double press
+  let pressStart = 0;
+
+  const outTextEl = document.getElementById("outText");
+  const pendingEl = document.getElementById("pending");
+  const keyEl = document.getElementById("key");
+  const ledEl = document.getElementById("led");
+
+  function render() {
+    outTextEl.textContent = outputText;
+    if (codeBuffer) {
+      const node = pathIds.length ? byId.get(pathIds[pathIds.length - 1]) : null;
+      pendingEl.innerHTML = "";
+      pendingEl.append(document.createTextNode(" " + codeBuffer + " "));
+      if (node) {
+        const em = document.createElement("em");
+        em.textContent = "→ " + node.letter;
+        pendingEl.appendChild(em);
+      }
+    } else {
+      pendingEl.textContent = "";
+    }
+  }
+
+  function clearLetterTimer() { if (letterTimer) { clearTimeout(letterTimer); letterTimer = null; } }
+  function clearWordTimer()  { if (wordTimer)  { clearTimeout(wordTimer); wordTimer = null; } }
+
+  function resetPath() {
+    codeBuffer = "";
+    pathIds = [];
+    clearLit();
+    render();
+  }
+
+  function commitLetter() {
+    letterTimer = null;
+    if (pathIds.length) {
+      const node = byId.get(pathIds[pathIds.length - 1]);
+      if (mode === "train-input") {
+        handleTrainingLetter(node.letter);
+      } else if (mode === "exam") {
+        examOnLetter(node.letter);
+      } else {
+        outputText += node.letter;
+        render();
+      }
+    }
+    resetPath();
+    clearWordTimer();
+    if (mode === "free") {
+      wordTimer = setTimeout(() => {
+        wordTimer = null;
+        if (outputText && !/\s$/.test(outputText)) {
+          outputText += " ";
+          render();
+        }
+      }, cfg().word);
+    }
+  }
+
+  /* ------------------------------------------------------------------ *
+   *  Practice mode: tasks, generator, game loop
+   * ------------------------------------------------------------------ */
+  const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+  const LEVELS = [
+    {title:"BASIC LETTERS", gen: () => pick(["E", "T", "I", "A", "N", "M"])},
+    {title:"ALL LETTERS",   gen: () => pickPoolLetter()},
+    {title:"RADIO CODES",   gen: () => pick(["SOS", "CQ", "QTH", "HI", "OK", "YES", "NO", "CODE", "TEST", "WAVE", "DX", "QRZ"])},
+    {title:"PHRASES",       gen: () => pick(["HELLO WORLD", "SEND HELP", "MORSE CODE", "GOOD LUCK", "TRAINING MODE", "CQ CQ CQ", "TEST SIGNAL"])}
+  ];
+  const TASKS_PER_LEVEL = 10;
+  const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+
+  /* Shared letter pool for Level 2 — used by both training modes. */
+  const POOL_KEY = "morse-level2-letters";
+  const VOWELS = ["A", "E", "I", "O", "U"];
+  let lastPoolLetter = null;
+  function loadLetterPool() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(POOL_KEY));
+      if (Array.isArray(raw)) {
+        const valid = [...new Set(raw.filter(c => /^[A-Z]$/.test(c)))];
+        if (valid.length) return LETTERS.filter(c => valid.includes(c));
+      }
+    } catch (_) {}
+    return [...LETTERS];
+  }
+  let selectedLetters = loadLetterPool();
+  function saveLetterPool() {
+    try { localStorage.setItem(POOL_KEY, JSON.stringify(selectedLetters)); } catch (_) {}
+  }
+  function pickPoolLetter() {
+    const pool = selectedLetters.length ? selectedLetters : LETTERS;
+    const arr = pool.length > 1 && lastPoolLetter ? pool.filter(c => c !== lastPoolLetter) : pool;
+    const ch = pick(arr.length ? arr : pool);
+    lastPoolLetter = ch;
+    return ch;
+  }
+  function syncLetterButtons() {
+    const label = "LETTERS (" + selectedLetters.length + ")";
+    ["lettersInputBtn", "lettersOutputBtn"].forEach(id => {
+      const b = document.getElementById(id);
+      b.hidden = levelIndex !== 1;
+      b.textContent = label;
+    });
+  }
+
+  let mode = "free";
+  let levelIndex = 0, hintsOn = true;
+  let target = "", targetIndex = 0, advancing = false;
+  let tasksDone = 0, streak = 0, score = 0;
+  let advanceTimer = null, waveTimers = [];
+  let wrongTimer = null;
+
+  const targetDisplay = document.getElementById("targetDisplay");
+  const streakEl = document.getElementById("streak");
+  const scoreEl = document.getElementById("score");
+  const levelLabel = document.getElementById("levelLabel");
+  const progressFill = document.getElementById("progressFill");
+  const levelSelect = document.getElementById("level");
+
+  function renderTarget() {
+    targetDisplay.replaceChildren();
+    for (let i = 0; i < target.length; i++) {
+      const ch = target[i];
+      const span = document.createElement("span");
+      span.className = "t-char" + (i < targetIndex ? " done" : i === targetIndex ? " current" : "") + (ch === " " ? " space" : "");
+      span.textContent = ch === " " ? "␣" : ch;
+      targetDisplay.appendChild(span);
+    }
+  }
+  function renderTrainMeta() {
+    levelLabel.textContent = `LEVEL ${levelIndex + 1} · ${LEVELS[levelIndex].title} · (${Math.min(tasksDone + 1, TASKS_PER_LEVEL)}/${TASKS_PER_LEVEL})`;
+    streakEl.textContent = streak;
+    scoreEl.textContent = score;
+    progressFill.style.width = ((Math.min(tasksDone, TASKS_PER_LEVEL - 1) + 1) / TASKS_PER_LEVEL * 100) + "%";
+  }
+
+  function clearHint() {
+    allNodeEls.forEach(g => g.classList.remove("hint-node", "hint-target"));
+    allEdgeEls.forEach(p => p.classList.remove("hint-path"));
+  }
+  function updateHint() {
+    clearHint();
+    if (mode !== "train-input" || !hintsOn || advancing) return;
+    const ch = target[targetIndex];
+    if (!ch || ch === " ") return;
+    const node = NODES.find(n => n.letter === ch);
+    if (!node) return;
+    nodeEls.get(node.id).classList.add("hint-target");
+    let cur = node;
+    while (cur.parent) {
+      edgeEls.get(cur.id).classList.add("hint-path");
+      cur = byId.get(cur.parent);
+      if (cur.parent) nodeEls.get(cur.id).classList.add("hint-node");
+    }
+  }
+
+  function clearWave() {
+    waveTimers.forEach(clearTimeout);
+    waveTimers = [];
+    allNodeEls.forEach(g => g.classList.remove("wave-lit"));
+  }
+  function playWave() {
+    clearWave();
+    const order = [...NODES].sort((a, b) => a.y - b.y || a.x - b.x);
+    order.forEach((n, i) => {
+      waveTimers.push(setTimeout(() => {
+        const g = nodeEls.get(n.id);
+        g.classList.add("wave-lit");
+        waveTimers.push(setTimeout(() => g.classList.remove("wave-lit"), 300));
+      }, i * 38));
+    });
+  }
+
+  function clearAdvance() { if (advanceTimer) { clearTimeout(advanceTimer); advanceTimer = null; } }
+  function clearWrong() { if (wrongTimer) { clearTimeout(wrongTimer); wrongTimer = null; } }
+
+  function skipSpaces() {
+    while (target[targetIndex] === " ") targetIndex++;
+  }
+
+  function startTask() {
+    clearAdvance(); clearWrong(); clearWave();
+    resetPath();
+    target = LEVELS[levelIndex].gen();
+    targetIndex = 0;
+    advancing = false;
+    skipSpaces();
+    targetDisplay.classList.remove("wrong", "complete");
+    renderTarget(); renderTrainMeta(); updateHint();
+  }
+
+  function trainingMistake() {
+    streak = 0;
+    playWrong();
+    targetDisplay.classList.remove("wrong");
+    void targetDisplay.offsetWidth;
+    targetDisplay.classList.add("wrong");
+    const cur = targetDisplay.querySelectorAll(".t-char")[targetIndex];
+    if (cur) cur.classList.add("wrong");
+    clearWrong();
+    wrongTimer = setTimeout(() => {
+      targetDisplay.classList.remove("wrong");
+      const c = targetDisplay.querySelectorAll(".t-char")[targetIndex];
+      if (c) c.classList.remove("wrong");
+    }, 400);
+    renderTrainMeta();
+  }
+
+  function completeTask() {
+    advancing = true;
+    score += 25 + Math.min(streak, 10) * 3;
+    tasksDone++;
+    playSuccess();
+    playWave();
+    clearHint();
+    targetDisplay.classList.add("complete");
+    renderTrainMeta();
+    clearAdvance();
+    advanceTimer = setTimeout(() => {
+      advanceTimer = null;
+      if (mode !== "train-input") return;
+      // stay on the chosen level forever — only the selector can change it
+      startTask();
+    }, 1200);
+  }
+
+  function handleTrainingLetter(letter) {
+    if (advancing || !target) return;
+    if (letter === target[targetIndex]) {
+      playCorrect();
+      streak++;
+      targetIndex++;
+      skipSpaces();
+      renderTarget(); renderTrainMeta();
+      if (targetIndex >= target.length) completeTask();
+      else updateHint();
+    } else {
+      trainingMistake();
+    }
+  }
+
+  function clearInputTimers() {
+    clearLetterTimer(); clearWordTimer();
+    if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+    clearAdvance(); clearWrong(); clearWave();
+    stopTone();
+    sources.clear();
+    keyEl.classList.remove("pressed", "dot-active", "dash-active");
+    ledEl.classList.remove("dot", "dash");
+  }
+
+  function setMode(next) {
+    if (next === mode) return;
+    if (mode === "exam") leaveExam();
+    abortPlayback();          // kill any in-flight audio/LED queue first
+    clearInputTimers();
+    clearFeedback();
+    closeLettersPanel(true);
+    mode = next;
+    document.body.classList.remove("mode-free", "mode-train-input", "mode-train-output", "mode-exam");
+    document.body.classList.add("mode-" + mode);
+    document.querySelectorAll("[data-mode]").forEach(b => b.classList.toggle("active", b.dataset.mode === mode));
+    document.getElementById("level").value = String(levelIndex);
+    document.getElementById("outLevel").value = String(levelIndex);
+    syncLetterButtons();
+    document.getElementById("inputTools").hidden = mode !== "train-input";
+    document.getElementById("outputTools").hidden = mode !== "train-output";
+    document.getElementById("trainingPanel").hidden = mode !== "train-input";
+    document.getElementById("answerZone").hidden = mode !== "train-output";
+    document.getElementById("examPanel").hidden = mode !== "exam";
+    document.getElementById("keyZone").hidden = mode === "train-output" || mode === "exam";
+    clearHint();
+    resetPath();
+    if (mode === "train-input") {
+      tasksDone = 0; streak = 0;
+      startTask();
+    } else if (mode === "train-output") {
+      streak = 0;
+      startOutputTask();
+    } else if (mode === "exam") {
+      document.body.classList.add("map-hidden");  // no cheatsheet for the whole exam tab
+      showExamScreen("start");
+      document.getElementById("examSpeedLabel").textContent = SPEEDS[speedIndex].label;
+    } else {
+      render();
+    }
+  }
+
+  /* ------------------------------------------------------------------ *
+   *  Training output: playback engine and answer checking
+   * ------------------------------------------------------------------ */
+  const answerZone = document.getElementById("answerZone");
+  const answerInput = document.getElementById("answerInput");
+  const answerEcho = document.getElementById("answerEcho");
+  const outStatus = document.getElementById("outStatus");
+  const replayBtn = document.getElementById("answerReplay");
+  const qwertyEl = document.getElementById("qwerty");
+  const outLevelSelect = document.getElementById("outLevel");
+  const codeOf = new Map(NODES.filter(n => n.letter).map(n => [n.letter, n.code]));
+
+  let ledSync = true;
+  let playbackToken = 0;
+  let playbackTimers = new Set();
+  let playbackActive = false;
+  let feedbackTimer = null, outAdvanceTimer = null;
+  let outTasksDone = 0;
+
+  function setStatus(text, playing) {
+    outStatus.textContent = text;
+    outStatus.classList.toggle("playing", !!playing);
+  }
+  function clearFeedback() {
+    if (feedbackTimer) { clearTimeout(feedbackTimer); feedbackTimer = null; }
+    answerZone.classList.remove("correct", "wrong");
+  }
+  function clearOutAdvance() { if (outAdvanceTimer) { clearTimeout(outAdvanceTimer); outAdvanceTimer = null; } }
+
+  function abortPlayback() {
+    playbackToken++;                       // token invalidates the whole queued loop
+    playbackTimers.forEach(clearTimeout);
+    playbackTimers.clear();
+    stopTone();
+    playbackActive = false;
+    replayBtn.textContent = "REPLAY ▶";
+    clearLit();
+  }
+  function waitPlay(ms, token) {
+    return new Promise(resolve => {
+      const id = setTimeout(() => {
+        playbackTimers.delete(id);
+        resolve(playbackToken === token);
+      }, ms);
+      playbackTimers.add(id);
+    });
+  }
+  function pathIdsFor(letter) {
+    const ids = [];
+    let cur = NODES.find(n => n.letter === letter);
+    while (cur && cur.parent) { ids.unshift(cur.id); cur = byId.get(cur.parent); }
+    return ids;
+  }
+
+  async function playMessage() {
+    abortPlayback();
+    const token = playbackToken;
+    playbackActive = true;
+    replayBtn.textContent = "STOP ■";
+    setStatus("PLAYING…", true);
+    const s = cfg();
+    for (let i = 0; i < target.length; i++) {
+      if (token !== playbackToken) return;
+      const ch = target[i];
+      if (ch === " ") { if (!await waitPlay(s.word, token)) return; continue; }
+      const code = codeOf.get(ch);
+      if (!code) continue;
+      const ids = pathIdsFor(ch);
+      for (let j = 0; j < code.length; j++) {
+        if (token !== playbackToken) return;
+        const signal = code[j];
+        if (ledSync && !examActive) lightPath(ids.slice(0, j + 1), code.slice(0, j + 1).split(""));
+        startTone();
+        if (!await waitPlay(signal === "." ? s.unit : 3 * s.unit, token)) return;
+        stopTone();
+        if (j < code.length - 1 && !await waitPlay(s.intra, token)) return;
+      }
+      if (ledSync) clearLit();
+      if (i < target.length - 1 && target[i + 1] !== " " && !await waitPlay(s.letter, token)) return;
+    }
+    if (token === playbackToken) {
+      stopTone();
+      playbackActive = false;
+      replayBtn.textContent = "REPLAY ▶";
+      setStatus("READY · TYPE YOUR ANSWER · STREAK " + streak + " / SCORE " + score);
+    }
+  }
+
+  function renderEcho(marks, reveal) {
+    answerEcho.replaceChildren();
+    if (reveal) {
+      const span = document.createElement("span");
+      span.className = "reveal";
+      span.textContent = reveal;
+      answerEcho.appendChild(span);
+      return;
+    }
+    const guess = answerInput.value.toUpperCase();
+    for (let i = 0; i < guess.length; i++) {
+      const span = document.createElement("span");
+      span.textContent = guess[i] === " " ? "␣" : guess[i];
+      if (marks && marks[i] === false) span.className = "bad";
+      answerEcho.appendChild(span);
+    }
+  }
+
+  function maybeAutoCheck() {
+    if (mode === "exam") return;
+    if (levelIndex <= 1 && /^[A-Z]$/.test(answerInput.value.trim())) checkAnswer();
+  }
+
+  function checkAnswer() {
+    if (mode !== "train-output" || advancing || !target) return;
+    const guess = answerInput.value.trim().replace(/\s+/g, " ").toUpperCase();
+    if (!guess) return;
+    abortPlayback();
+    clearFeedback();
+    if (guess === target.toUpperCase()) {
+      answerZone.classList.add("correct");
+      streak++;
+      score += 25 + Math.min(streak, 10) * 3;
+      outTasksDone++;
+      playCorrect();
+      setStatus("CORRECT ✓ · STREAK " + streak + " / SCORE " + score);
+      advancing = true;
+      clearOutAdvance();
+      outAdvanceTimer = setTimeout(() => {
+        outAdvanceTimer = null;
+        if (mode === "train-output") startOutputTask();
+      }, 1200);
+    } else {
+      answerZone.classList.add("wrong");
+      streak = 0;
+      playWrong();
+      const marks = [];
+      for (let i = 0; i < Math.max(guess.length, target.length); i++) marks.push(guess[i] === target[i]);
+      renderEcho(marks);
+      setStatus("WRONG · FIX IT OR PRESS REPLAY");
+    }
+    feedbackTimer = setTimeout(() => answerZone.classList.remove("correct", "wrong"), 1200);
+  }
+
+  function skipOutput() {
+    abortPlayback();
+    clearFeedback();
+    clearOutAdvance();
+    streak = 0;
+    advancing = true;
+    answerInput.value = target;
+    renderEcho(null, target);
+    setStatus("ANSWER: " + target);
+    outAdvanceTimer = setTimeout(() => {
+      outAdvanceTimer = null;
+      if (mode === "train-output") startOutputTask();
+    }, 1000);
+  }
+
+  function startOutputTask() {
+    abortPlayback();
+    clearFeedback();
+    clearOutAdvance();
+    target = LEVELS[levelIndex].gen();
+    answerInput.value = "";
+    renderEcho();
+    advancing = false;
+    setStatus("MESSAGE READY · STREAK " + streak + " / SCORE " + score);
+    if (window.innerWidth >= 640) { try { answerInput.focus({preventScroll:true}); } catch (_) {} }
+    playMessage();
+  }
+
+  function setSpeed(index) {
+    speedIndex = index;
+    document.querySelectorAll("[data-speed]").forEach(b => b.classList.toggle("active", Number(b.dataset.speed) === index));
+    document.getElementById("hintDotMs").textContent = cfg().threshold;
+    document.getElementById("hintDashMs").textContent = cfg().threshold;
+    document.getElementById("examSpeedLabel").textContent = SPEEDS[index].label;
+    clearLetterTimer();
+    clearWordTimer();
+    if (mode === "train-output") playMessage();
+    else abortPlayback();
+  }
+
+  /* ---------- letter pool modal ---------- */
+  const lettersModal = document.getElementById("lettersModal");
+  const letterGrid = document.getElementById("letterGrid");
+  const lettersHint = document.getElementById("lettersHint");
+  const lettersDone = document.getElementById("lettersDone");
+
+  function updateLettersHint() {
+    const n = selectedLetters.length;
+    lettersHint.textContent = n ? n + " LETTERS SELECTED" : "Выберите хотя бы 1 букву";
+    lettersHint.classList.toggle("bad", n === 0);
+    lettersDone.disabled = n === 0;
+    lettersDone.classList.toggle("off", n === 0);
+    lettersDone.classList.toggle("on", n > 0);
+  }
+  function renderLetterGrid() {
+    letterGrid.replaceChildren();
+    LETTERS.forEach(ch => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "lbtn" + (selectedLetters.includes(ch) ? " active" : "");
+      b.textContent = ch;
+      b.dataset.letter = ch;
+      letterGrid.appendChild(b);
+    });
+    updateLettersHint();
+  }
+  function commitLetterPool() {
+    saveLetterPool();
+    syncLetterButtons();
+    if (lettersModal.hidden === false) renderLetterGrid();
+    if (levelIndex === 1 && mode === "train-input") startTask();
+    else if (levelIndex === 1 && mode === "train-output") startOutputTask();
+  }
+  function openLettersPanel() {
+    renderLetterGrid();
+    lettersModal.hidden = false;
+  }
+  function closeLettersPanel(force) {
+    if (!force && selectedLetters.length === 0) {
+      updateLettersHint();
+      return;
+    }
+    lettersModal.hidden = true;
+  }
+
+  letterGrid.addEventListener("click", e => {
+    const b = e.target.closest(".lbtn");
+    if (!b) return;
+    const ch = b.dataset.letter;
+    const i = selectedLetters.indexOf(ch);
+    if (i >= 0) selectedLetters.splice(i, 1);
+    else selectedLetters.push(ch);
+    selectedLetters.sort((a, b) => LETTERS.indexOf(a) - LETTERS.indexOf(b));
+    commitLetterPool();
+  });
+
+  document.getElementById("lettersAll").addEventListener("click", () => {
+    selectedLetters = [...LETTERS]; commitLetterPool();
+  });
+  document.getElementById("lettersNone").addEventListener("click", () => {
+    selectedLetters = []; commitLetterPool();
+  });
+  document.getElementById("lettersVowels").addEventListener("click", () => {
+    selectedLetters = [...VOWELS]; commitLetterPool();
+  });
+  document.getElementById("lettersCons").addEventListener("click", () => {
+    selectedLetters = LETTERS.filter(c => !VOWELS.includes(c)); commitLetterPool();
+  });
+  lettersDone.addEventListener("click", () => closeLettersPanel(false));
+  document.getElementById("lettersClose").addEventListener("click", () => closeLettersPanel(false));
+  lettersModal.addEventListener("click", e => {
+    if (e.target === lettersModal) closeLettersPanel(false);
+  });
+  document.querySelectorAll(".letters-btn").forEach(b => {
+    b.addEventListener("click", e => { e.preventDefault(); openLettersPanel(); b.blur(); });
+  });
+  window.addEventListener("keydown", e => {
+    if (e.key === "Escape" && !lettersModal.hidden) { e.preventDefault(); closeLettersPanel(false); }
+  });
+
+  /* compact on-screen QWERTY */
+  ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"].forEach(row => {
+    const line = document.createElement("div");
+    line.className = "qwerty-row";
+    for (const ch of row) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "qkey"; b.textContent = ch; b.dataset.key = ch;
+      line.appendChild(b);
+    }
+    qwertyEl.appendChild(line);
+  });
+  const lastRow = document.createElement("div");
+  lastRow.className = "qwerty-row";
+  [["SPACE", " "], ["⌫", "BACK"]].forEach(([label, key]) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "qkey wide"; b.textContent = label; b.dataset.key = key;
+    lastRow.appendChild(b);
+  });
+  qwertyEl.appendChild(lastRow);
+
+  qwertyEl.addEventListener("pointerdown", e => {
+    const b = e.target.closest(".qkey");
+    if (!b) return;
+    e.preventDefault();
+    const key = b.dataset.key;
+    if (key === "BACK") answerInput.value = answerInput.value.slice(0, -1);
+    else answerInput.value += key;
+    answerInput.value = answerInput.value.toUpperCase();
+    renderEcho();
+    maybeAutoCheck();
+    try { answerInput.focus({preventScroll:true}); } catch (_) {}
+    b.classList.add("hit");
+    setTimeout(() => b.classList.remove("hit"), 130);
+  });
+
+  answerInput.addEventListener("input", () => {
+    answerInput.value = answerInput.value.toUpperCase();
+    renderEcho();
+    maybeAutoCheck();
+  });
+
+  /* ------------------------------------------------------------------ *
+   *  EXAM — 12 questions / 100 points, no map, no hints
+   * ------------------------------------------------------------------ */
+  const EXAM_WORDS = ["SOS", "QTH", "CODE", "WAVE", "TEST", "YES", "NO", "HI", "OK", "CQ", "DX", "QRZ"];
+  const EXAM_PHRASES = ["SEND HELP", "HELLO WORLD", "GOOD LUCK", "MORSE CODE"];
+  const EXAM_WEIGHTS = [13, 13, 14];
+  const examProgressEl = document.getElementById("examProgress");
+  const examScoreEl = document.getElementById("examScore");
+  const examTargetEl = document.getElementById("examTarget");
+  const examFeedbackEl = document.getElementById("examFeedback");
+  const examSubEl = document.getElementById("examSub");
+  const examInputEl = document.getElementById("examInput");
+  const examReplayBtn = document.getElementById("examReplay");
+  const examReviewEl = document.getElementById("examReview");
+
+  let examActive = false, examPhase = "idle";
+  let examQuestions = [], examIndex = 0, examScore = 0, examAnswers = [];
+  let examAttempts = 0, examWordIndex = 0, examWordResults = [], examReplays = 0;
+  let examStartTime = 0, examAdvanceTimer = null;
+
+  const currentExamQuestion = () => examQuestions[examIndex] || null;
+  function showExamScreen(name) {
+    ["start", "question", "summary"].forEach(k => {
+      document.getElementById("exam" + k.charAt(0).toUpperCase() + k.slice(1)).hidden = k !== name;
+    });
+  }
+  function setExamFeedback(text, kind) {
+    examFeedbackEl.textContent = text;
+    examFeedbackEl.className = "exam-feedback" + (kind ? " " + kind : "");
+  }
+  function setSpeedDisabled(disabled) {
+    document.querySelectorAll("[data-speed]").forEach(b => { b.disabled = disabled; });
+  }
+  function buildExamQuestions() {
+    const qs = [];
+    for (let i = 0; i < 3; i++) qs.push({block:1, type:"input",  kind:"letter", target:pick(LETTERS),            weight:5});
+    for (let i = 0; i < 3; i++) qs.push({block:2, type:"output", kind:"letter", target:pick(LETTERS),            weight:5});
+    for (let i = 0; i < 3; i++) qs.push({block:3, type:"input",  kind:"word",   target:pick(EXAM_WORDS),         weight:10});
+    for (let i = 0; i < 3; i++) qs.push({block:4, type:"output", kind:"phrase", target:pick(EXAM_PHRASES),       weight:EXAM_WEIGHTS[i]});
+    return qs;
+  }
+  function renderExamTarget() {
+    const q = currentExamQuestion();
+    examTargetEl.replaceChildren();
+    if (!q) return;
+    const chars = q.kind === "letter" ? [q.target] : q.target.split("");
+    chars.forEach((ch, i) => {
+      const span = document.createElement("span");
+      if (q.kind === "letter") span.className = "current";
+      else if (i < examWordResults.length) span.className = examWordResults[i] ? "done" : "wrong";
+      else if (i === examWordIndex) span.className = "current";
+      else span.className = "pending";
+      span.textContent = ch;
+      examTargetEl.appendChild(span);
+    });
+  }
+  function startExamQuestion() {
+    if (examAdvanceTimer) { clearTimeout(examAdvanceTimer); examAdvanceTimer = null; }
+    abortPlayback(); clearInputTimers(); resetPath();
+    examInputEl.value = "";
+    const q = currentExamQuestion();
+    if (!q) return;
+    examAttempts = 0; examWordIndex = 0; examWordResults = [];
+    examReplays = q.type === "output" ? 1 : 0;
+    examProgressEl.textContent = "QUESTION " + (examIndex + 1) + " / 12";
+    document.getElementById("examBlockLabel").textContent =
+      "BLOCK " + q.block + " · " + (q.type === "input" ? "SEND / ПЕРЕДАЧА" : "RECEIVE / ПРИЁМ");
+    document.getElementById("examAnswerWrap").hidden = q.type !== "output";
+    document.getElementById("keyZone").hidden = q.type !== "input";
+    if (q.type === "input") {
+      renderExamTarget();
+      examSubEl.textContent = q.kind === "letter" ? "MAX 2 ATTEMPTS" : q.target.length + " LETTERS · NO RETRY";
+      setExamFeedback(q.kind === "letter" ? "Наберите букву кнопкой KEY" : "Наберите слово кнопкой KEY");
+    } else {
+      examTargetEl.replaceChildren();
+      examSubEl.textContent = "MAX 2 LISTENINGS";
+      examReplayBtn.textContent = "REPLAY (" + examReplays + ")";
+      setExamFeedback("Слушайте сигнал…");
+      target = q.target;
+      playMessage();
+    }
+  }
+  function examNext() {
+    examPhase = "transition";
+    abortPlayback(); clearInputTimers(); resetPath();
+    examInputEl.value = "";
+    if (examAdvanceTimer) clearTimeout(examAdvanceTimer);
+    examAdvanceTimer = setTimeout(() => {
+      examAdvanceTimer = null;
+      if (!examActive || mode !== "exam") return;
+      examIndex++;
+      if (examIndex >= examQuestions.length) finishExam();
+      else { examPhase = "question"; startExamQuestion(); }
+    }, 1000);
+  }
+  function examOnLetter(letter) {
+    if (mode !== "exam" || !examActive || examPhase !== "question") return;
+    const q = currentExamQuestion();
+    if (!q || q.type !== "input") return;
+    if (q.kind === "letter") {
+      if (letter === q.target) {
+        const pts = examAttempts === 0 ? q.weight : q.weight / 2;
+        examScore += pts;
+        examAnswers.push({q, guess: letter || "—", points: pts});
+        setExamFeedback("CORRECT +" + pts, "good"); playCorrect(); examNext();
+      } else {
+        examAttempts++;
+        playWrong();
+        if (examAttempts >= 2) {
+          examAnswers.push({q, guess: "WRONG", points: 0});
+          setExamFeedback("WRONG · 0 POINTS", "bad"); examNext();
+        } else {
+          setExamFeedback("WRONG · 1 ATTEMPT LEFT", "bad");
+        }
+      }
+    } else {
+      const ok = letter === (q.target[examWordIndex] || "");
+      examWordResults[examWordIndex] = ok;
+      examWordIndex++;
+      renderExamTarget();
+      if (examWordIndex >= q.target.length) {
+        const correct = examWordResults.filter(Boolean).length;
+        const pts = Math.round(q.weight * correct / q.target.length * 100) / 100;
+        examScore += pts;
+        const guess = q.target.split("").map((c, i) => examWordResults[i] ? c : "?").join("");
+        examAnswers.push({q, guess, points: pts});
+        const perfect = correct === q.target.length;
+        setExamFeedback(perfect ? "PERFECT +" + pts : correct + "/" + q.target.length + " CORRECT · +" + pts, perfect ? "good" : "bad");
+        playCorrect(); examNext();
+      }
+    }
+  }
+  function levenshtein(a, b) {
+    const dp = Array.from({length: b.length + 1}, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) {
+      let prev = dp[0]; dp[0] = i;
+      for (let j = 1; j <= b.length; j++) {
+        const tmp = dp[j];
+        dp[j] = Math.min(dp[j] + 1, dp[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+        prev = tmp;
+      }
+    }
+    return dp[b.length];
+  }
+  function examCheckAnswer() {
+    if (mode !== "exam" || !examActive || examPhase !== "question") return;
+    const q = currentExamQuestion();
+    if (!q || q.type !== "output") return;
+    const guess = examInputEl.value.trim().replace(/\s+/g, " ").toUpperCase();
+    if (!guess) return;
+    abortPlayback();
+    const d = levenshtein(guess, q.target);
+    const ratio = Math.max(0, 1 - d / Math.max(guess.length, q.target.length, 1));
+    const pts = Math.round(q.weight * ratio * 100) / 100;
+    examScore += pts;
+    examAnswers.push({q, guess, points: pts});
+    const full = pts >= q.weight - 0.001;
+    setExamFeedback(full ? "CORRECT +" + pts : pts + " / " + q.weight + " POINTS", full ? "good" : "bad");
+    full ? playCorrect() : playWrong();
+    examNext();
+  }
+  function examReplay() {
+    if (mode !== "exam" || !examActive || examPhase !== "question") return;
+    if (examReplays <= 0 || playbackActive) return;
+    examReplays--;
+    examReplayBtn.textContent = "REPLAY (" + examReplays + ")";
+    setExamFeedback("Слушайте сигнал…");
+    target = currentExamQuestion().target;
+    playMessage();
+  }
+  function codeForText(text) {
+    return text.split(" ").map(word => word.split("").map(c => codeOf.get(c) || "?").join("")).join(" / ");
+  }
+  function finishExam() {
+    examActive = false; examPhase = "summary";
+    abortPlayback(); clearInputTimers();
+    document.body.classList.remove("map-hidden");
+    setSpeedDisabled(false);
+    document.getElementById("keyZone").hidden = true;
+    const total = Math.round(examScore);
+    const rankEl = document.getElementById("examRank");
+    let rank, cls;
+    if (total >= 90) { rank = "MASTER OPERATOR"; cls = "gold"; }
+    else if (total >= 75) { rank = "SENIOR RADIO OFFICER"; cls = "green"; }
+    else if (total >= 50) { rank = "FIELD OPERATOR"; cls = "yellow"; }
+    else { rank = "CADET (NEEDS PRACTICE)"; cls = "red"; }
+    rankEl.textContent = rank; rankEl.className = "exam-rank " + cls;
+    document.getElementById("examScoreFinal").textContent = "SCORE: " + total + " / 100";
+    examScoreEl.textContent = "SCORE: " + total;
+    const secs = Math.round((performance.now() - examStartTime) / 1000);
+    const inMax = examQuestions.filter(q => q.type === "input").reduce((s, q) => s + q.weight, 0);
+    const outMax = examQuestions.filter(q => q.type === "output").reduce((s, q) => s + q.weight, 0);
+    const inPts = examAnswers.filter(a => a.q.type === "input").reduce((s, a) => s + a.points, 0);
+    const outPts = examAnswers.filter(a => a.q.type === "output").reduce((s, a) => s + a.points, 0);
+    document.getElementById("examStats").textContent =
+      "TIME " + Math.floor(secs / 60) + ":" + String(secs % 60).padStart(2, "0") +
+      " · INPUT " + Math.round(inPts / inMax * 100) + "%" +
+      " · OUTPUT " + Math.round(outPts / outMax * 100) + "%";
+    examReviewEl.replaceChildren();
+    examAnswers.forEach((a, i) => {
+      const row = document.createElement("div");
+      row.className = "exam-row" + (a.points >= a.q.weight - 0.001 ? "" : " miss");
+      const mark = document.createElement("span");
+      mark.className = "mark";
+      mark.textContent = a.points >= a.q.weight - 0.001 ? "✅" : "❌";
+      row.appendChild(mark);
+      row.appendChild(document.createTextNode(
+        (i + 1) + ". " + a.q.target + " → " + a.guess + " → " + codeForText(a.q.target) + " (" + a.points + "/" + a.q.weight + ")"
+      ));
+      examReviewEl.appendChild(row);
+    });
+    showExamScreen("summary");
+  }
+  function startExam() {
+    leaveExam();
+    examActive = true; examPhase = "question";
+    document.body.classList.add("map-hidden");
+    setSpeedDisabled(true);
+    examQuestions = buildExamQuestions();
+    examIndex = 0; examScore = 0; examAnswers = [];
+    examStartTime = performance.now();
+    examScoreEl.textContent = "SCORE: ----";
+    showExamScreen("question");
+    startExamQuestion();
+  }
+  function leaveExam() {
+    examActive = false; examPhase = "idle";
+    if (examAdvanceTimer) { clearTimeout(examAdvanceTimer); examAdvanceTimer = null; }
+    abortPlayback(); clearInputTimers();
+    document.body.classList.remove("map-hidden");
+    setSpeedDisabled(false);
+  }
+  function abortExam() {
+    if (!window.confirm("Прервать экзамен? Текущий результат не будет сохранён.")) return;
+    leaveExam();
+    setMode("train-input");
+  }
+
+  function press(source) {
+    if (sources.has(source)) return;
+    const wasIdle = sources.size === 0;
+    sources.add(source);
+    if (!wasIdle) return;
+
+    clearLetterTimer();
+    clearWordTimer();
+    pressStart = performance.now();
+    keyEl.classList.add("pressed");
+    startTone();
+    const cls = codeBuffer && codeBuffer[codeBuffer.length - 1] === "-" ? "dash" : "dot";
+    ledEl.classList.add(cls);
+    keyEl.classList.add(cls + "-active");
+    holdTimer = setTimeout(() => {
+      ledEl.classList.remove("dot"); keyEl.classList.remove("dot-active");
+      ledEl.classList.add("dash"); keyEl.classList.add("dash-active");
+    }, cfg().threshold);
+  }
+
+  function release(source) {
+    if (!sources.delete(source) || sources.size > 0) return;
+
+    if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+    stopTone();
+    ledEl.classList.remove("dot", "dash");
+    keyEl.classList.remove("pressed", "dot-active", "dash-active");
+
+    const duration = performance.now() - pressStart;
+    const signal = duration < cfg().threshold ? "." : "-";
+
+    const parentId = pathIds.length ? pathIds[pathIds.length - 1] : "root";
+    const next = childOf(parentId, signal);
+
+    if (!next || codeBuffer.length >= 4) {
+      flashError();
+      if (mode === "train-input" && !advancing) trainingMistake();
+      if (mode === "exam" && examActive) examOnLetter(null);
+      resetPath();
+      clearLetterTimer();
+      clearWordTimer();
+      return;
+    }
+
+    codeBuffer += signal;
+    pathIds.push(next.id);
+    lightPath(pathIds, codeBuffer.split(""));
+    render();
+
+    clearLetterTimer();
+    letterTimer = setTimeout(commitLetter, cfg().letter);
+  }
+
+  /* ------------------------------------------------------------------ *
+   *  Input: pointer (mouse + touch) and keyboard
+   * ------------------------------------------------------------------ */
+  keyEl.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    try { keyEl.setPointerCapture(e.pointerId); } catch (_) {}
+    press("pointer");
+  });
+  keyEl.addEventListener("pointerup", e => { e.preventDefault(); release("pointer"); });
+  keyEl.addEventListener("pointercancel", () => release("pointer"));
+  keyEl.addEventListener("lostpointercapture", () => release("pointer"));
+  keyEl.addEventListener("contextmenu", e => e.preventDefault());
+
+  window.addEventListener("keydown", e => {
+    if (mode === "exam" && examActive && currentExamQuestion()?.type === "output") {
+      if (e.code === "Enter") { e.preventDefault(); examCheckAnswer(); }
+      return; // letters and spaces belong to the exam answer field
+    }
+    if (mode === "train-output") {
+      if (e.code === "Enter") { e.preventDefault(); checkAnswer(); }
+      return; // letters and spaces belong to the answer field
+    }
+    if (e.code !== "Space" && e.code !== "Enter") return;
+    const t = e.target;
+    if (t instanceof Element && t.closest("button, select, input, textarea") && t !== keyEl) return;
+    e.preventDefault();
+    if (e.repeat) return;
+    press("key");
+  });
+  window.addEventListener("keyup", e => {
+    if (e.code !== "Space" && e.code !== "Enter") return;
+    e.preventDefault();
+    release("key");
+  });
+  window.addEventListener("blur", () => {
+    if (sources.has("key")) release("key");
+    if (sources.has("pointer")) release("pointer");
+  });
+
+  /* ------------------------------------------------------------------ *
+   *  Utility controls
+   * ------------------------------------------------------------------ */
+  const bind = (id, fn) => {
+    const b = document.getElementById(id);
+    b.addEventListener("click", e => { e.preventDefault(); fn(); b.blur(); });
+  };
+
+  bind("backspace", () => {
+    if (codeBuffer) { resetPath(); clearLetterTimer(); }
+    else { outputText = outputText.replace(/\s+$/, "").slice(0, -1); render(); }
+    clearWordTimer();
+  });
+
+  bind("clear", () => {
+    outputText = "";
+    resetPath();
+    clearLetterTimer(); clearWordTimer();
+    render();
+  });
+
+  bind("copy", async () => {
+    const text = outputText.trim();
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch (_) {
+      const ta = document.createElement("textarea");
+      ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); } catch (_) {}
+      ta.remove();
+    }
+    flashCopied();
+  });
+
+  function flashCopied() {
+    const b = document.getElementById("copy");
+    const old = b.textContent;
+    b.textContent = "COPIED ✓"; b.classList.add("on");
+    setTimeout(() => { b.textContent = old; b.classList.remove("on"); }, 900);
+  }
+
+  bind("mute", () => {
+    muted = !muted;
+    if (muted) stopTone();
+    const b = document.getElementById("mute");
+    b.textContent = muted ? "SOUND: OFF" : "SOUND: ON";
+    b.classList.toggle("off", muted);
+    b.classList.toggle("on", !muted);
+  });
+
+  document.querySelectorAll("[data-speed]").forEach(b => {
+    b.addEventListener("click", e => { e.preventDefault(); setSpeed(Number(b.dataset.speed)); b.blur(); });
+  });
+
+  bind("mapToggle", () => {
+    const hidden = document.body.classList.toggle("map-hidden");
+    const b = document.getElementById("mapToggle");
+    b.textContent = hidden ? "◎ SHOW MAP" : "◉ HIDE MAP";
+    b.classList.toggle("off", hidden);
+    b.setAttribute("aria-pressed", String(hidden));
+  });
+
+  bind("modeFree", () => setMode("free"));
+  bind("modeTrain", () => setMode("train-input"));
+  bind("modeOutput", () => setMode("train-output"));
+  bind("modeExam", () => setMode("exam"));
+  bind("examStartBtn", startExam);
+  bind("examSubmit", examCheckAnswer);
+  bind("examReplay", examReplay);
+  bind("examAbort", abortExam);
+  bind("examRetry", startExam);
+  bind("examBack", () => setMode("train-input"));
+  examInputEl.addEventListener("input", () => { examInputEl.value = examInputEl.value.toUpperCase(); });
+
+  levelSelect.addEventListener("change", () => {
+    levelIndex = Number(levelSelect.value) || 0;
+    outLevelSelect.value = String(levelIndex);
+    syncLetterButtons();
+    tasksDone = 0; streak = 0;
+    startTask();
+    levelSelect.blur();
+  });
+
+  outLevelSelect.addEventListener("change", () => {
+    levelIndex = Number(outLevelSelect.value) || 0;
+    levelSelect.value = String(levelIndex);
+    syncLetterButtons();
+    outTasksDone = 0; streak = 0;
+    startOutputTask();
+    outLevelSelect.blur();
+  });
+
+  bind("hintToggle", () => {
+    hintsOn = !hintsOn;
+    const b = document.getElementById("hintToggle");
+    b.textContent = "HINT: " + (hintsOn ? "ON" : "OFF");
+    b.classList.toggle("on", hintsOn);
+    b.classList.toggle("off", !hintsOn);
+    updateHint();
+  });
+
+  bind("skip", () => {
+    streak = 0;
+    startTask();
+  });
+
+  bind("answerReplay", () => {
+    if (playbackActive) {
+      abortPlayback();
+      setStatus("STOPPED · PRESS REPLAY");
+    } else {
+      playMessage();
+    }
+  });
+  bind("answerCheck", checkAnswer);
+  bind("answerSkip", skipOutput);
+
+  bind("ledSync", () => {
+    ledSync = !ledSync;
+    const b = document.getElementById("ledSync");
+    b.textContent = "LED SYNC: " + (ledSync ? "ON" : "OFF");
+    b.classList.toggle("on", ledSync);
+    b.classList.toggle("off", !ledSync);
+    if (!ledSync) clearLit();
+  });
+
+  document.getElementById("mute").classList.add("on");
+  syncLetterButtons();
+  render();
+})();
+</script>
+
+<script>
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    });
+  }
+</script>
+</body>
+</html>
